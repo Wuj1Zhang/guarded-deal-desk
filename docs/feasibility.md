@@ -7,7 +7,7 @@ Agentforce. API version 68.0, Salesforce CLI 2.162.7, Node 24.16.0.
 | --------------------------------------- | ------ |
 | Agent API: one session, one reply       | Passed |
 | Pub/Sub API: receive one platform event | Passed |
-| GraphQL: one Opportunity with Quotes    | TBD    |
+| GraphQL: one Opportunity with Quotes    | Passed |
 
 ## Org login
 
@@ -99,6 +99,33 @@ Surprises:
 - `avro-js` 1.12.2 requires `underscore` without declaring it and fails on a clean
   install. The spike pins 1.12.1, which declares it.
 
+## GraphQL API
+
+Script: `node --env-file=.env spikes/graphql.mjs`
+
+Result: passed. The script creates one synthetic Opportunity with one Quote,
+reads both in a single request (231 ms in one run), and deletes them.
+
+Endpoint: `POST /services/data/v68.0/graphql` on the My Domain host, with the
+same access token as the REST API. `Opportunity`, `Quote`, and `QuoteLineItem`
+are all available.
+
+Setup: Quotes were turned off in the new org, and the `Quote` object did not
+exist until they were enabled. `Quote.settings-meta.xml` in `force-app` turns
+them on.
+
+Surprises:
+
+- Child relationships can only be queried one level deep. `Opportunity` to
+  `Quotes` works and `Quote` to `QuoteLineItems` works, but all three levels in
+  one nested query fail. The console needs a separate `Quote` selection for the
+  line items.
+- Failed queries return HTTP 200 with an `errors` array. Clients must check that
+  array, not only the status code.
+- `Quote.Discount` and `Quote.GrandTotal` are read-only.
+  `QuoteLineItem.Discount` and `QuoteLineItem.UnitPrice` are writable, so an
+  approved discount has to be written to the line items.
+
 ## Org limits
 
 Maximums from `sf org list limits`:
@@ -110,5 +137,15 @@ Maximums from `sf org list limits`:
 | HourlyPublishedPlatformEvents  | 50,000  |
 | DataStorageMB                  | 5       |
 
-The list has no entry for Agent API calls. Whether the org allows enough of them
-for the evaluation runs is still open.
+The list has no entry for Agent API calls. The limit that matters is documented
+separately: Developer Edition with Agentforce allows 150 LLM generation requests
+per hour, and Salesforce may disable functionality in an org that exceeds its
+limits.
+Source: https://help.salesforce.com/s/articleView?id=xcloud.overview_developer_edition_agentforce_datacloud.htm
+
+Effect on the evaluation, as an estimate rather than a measurement: 20 scenarios,
+3 repeats, and 2 arms are 120 conversations. At an assumed 5 turns each, that is
+600 agent turns. Even at one generation per turn, this takes at least 4 hours. A
+turn that also routes between subagents or calls actions may use more than one.
+The harness therefore needs throttling and resumable runs. How many generations
+one turn uses is still open; measure it once the real agent exists.
