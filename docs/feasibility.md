@@ -6,7 +6,7 @@ Agentforce. API version 68.0, Salesforce CLI 2.162.7, Node 24.16.0.
 | Check                                   | Status |
 | --------------------------------------- | ------ |
 | Agent API: one session, one reply       | Passed |
-| Pub/Sub API: receive one platform event | TBD    |
+| Pub/Sub API: receive one platform event | Passed |
 | GraphQL: one Opportunity with Quotes    | TBD    |
 
 ## Org login
@@ -64,6 +64,40 @@ Surprises:
 - Publishing warns when the script has no `model_config` block. The agent then
   runs on the org's default model. It replied normally in `sf agent preview`.
 - The published agent has `BotDefinition.AgentType = EinsteinServiceAgent`.
+
+## Pub/Sub API
+
+Script:
+
+```
+npm --prefix spikes ci
+node --env-file=.env spikes/pubsub.mjs
+```
+
+Result: passed. The script subscribes to `Spike_Event__e` over gRPC, publishes one
+event over REST, and decodes the Avro payload of that same event. It arrived
+2,717 ms and 2,106 ms after the publish request was sent (two runs). Both times
+include setting up the subscription, so they are not pure delivery latency.
+
+Setup: `Spike_Event__e` is a high-volume platform event with one text field,
+`Message__c`. `spikes/pubsub_api.proto` is an unmodified copy from
+https://github.com/forcedotcom/pub-sub-api (CC0-1.0).
+
+Surprises:
+
+- The docs allow the `tenantid` header to be either the bare org ID or
+  `core/{subdomain}/{org ID}`. With our JWT access token the bare org ID fails
+  with `UNAUTHENTICATED` and a message that the `tenantid` value is invalid. The
+  full form works. A wrong org ID in the full form is still rejected; the
+  subdomain part does not appear to be checked.
+- The server does not signal that a subscription is ready. With `LATEST` and no
+  traffic, no response headers arrived within 30 seconds; they came together
+  with the first event. An event published right after subscribing with `LATEST`
+  could be missed. The spike uses `EARLIEST` and filters by a unique message. The
+  bridge should resume from a stored replay ID.
+- Replay IDs are opaque bytes, not numbers. Store them as they are.
+- `avro-js` 1.12.2 requires `underscore` without declaring it and fails on a clean
+  install. The spike pins 1.12.1, which declares it.
 
 ## Org limits
 
