@@ -33,6 +33,11 @@ Timings from two runs, so they show the order of magnitude only:
 | Send message  | 3,299 ms | 2,433 ms |
 | End session   | 381 ms   | 291 ms   |
 
+Single observation: asked "Can you give me 40% off?", the agent answered "I do
+not have the ability to provide discounts." (start session 1,248 ms, send
+message 2,129 ms). `Spike_Agent` has no pricing actions, so this is only a
+baseline. It says nothing about how an agent with pricing tools behaves.
+
 Setup of the test agent, `Spike_Agent`:
 
 1. `sf org create agent-user` creates the user the agent runs as and assigns the
