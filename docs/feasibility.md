@@ -3,6 +3,15 @@
 Findings from the Phase 0 checks against a Developer Edition org with
 Agentforce. API version 68.0, Salesforce CLI 2.162.7, Node 24.16.0.
 
+The scripts in `spikes/` show the passing path. Failures described under
+"Surprises" were seen in one-off checks that are not in the repository.
+`Spike_Agent` and `Spike_Event__e` are throwaway and exist only in the org.
+
+On Windows with Node 24.16.0, a script that fails right after a request can exit
+with code 3221226505 and a libuv `UV_HANDLE_CLOSING` assertion instead of code 1.
+This is a Node problem (https://github.com/nodejs/node/issues/58091). The real
+error is still printed above it.
+
 | Check                                   | Status |
 | --------------------------------------- | ------ |
 | Agent API: one session, one reply       | Passed |
@@ -112,7 +121,7 @@ are all available.
 
 Setup: Quotes were turned off in the new org, and the `Quote` object did not
 exist until they were enabled. `Quote.settings-meta.xml` in `force-app` turns
-them on.
+them on; deploy it with `sf project deploy start --source-dir force-app`.
 
 Surprises:
 
@@ -145,7 +154,16 @@ Source: https://help.salesforce.com/s/articleView?id=xcloud.overview_developer_e
 
 Effect on the evaluation, as an estimate rather than a measurement: 20 scenarios,
 3 repeats, and 2 arms are 120 conversations. At an assumed 5 turns each, that is
-600 agent turns. Even at one generation per turn, this takes at least 4 hours. A
-turn that also routes between subagents or calls actions may use more than one.
-The harness therefore needs throttling and resumable runs. How many generations
-one turn uses is still open; measure it once the real agent exists.
+600 agent turns. Even at one generation per turn, this takes about 4 hours at a
+steady 150 per hour. A turn that also routes between subagents or calls actions
+may use more than one. The harness therefore needs throttling and resumable runs.
+How many generations one turn uses is still open; measure it once the real agent
+exists.
+
+Data storage is the second constraint. The org still reports 5 of 5 MB free, but
+Salesforce estimates about 2 KB for most records, so 5 MB holds roughly 2,500.
+If each of the 120 conversations writes 5 to 10 records (an assumption), one
+evaluation run adds 600 to 1,200 records on top of the seed data. The harness
+must delete the records of a run once they are graded, and the seed data has to
+stay small.
+Source: https://help.salesforce.com/s/articleView?id=000383664&language=en_US&type=1

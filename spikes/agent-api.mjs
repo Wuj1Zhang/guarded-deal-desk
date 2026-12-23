@@ -6,7 +6,12 @@
 
 import { randomUUID } from "node:crypto";
 
-import { getAccessToken, request, requireEnv } from "./salesforce.mjs";
+import {
+  getAccessToken,
+  request,
+  requireEnv,
+  withCleanup,
+} from "./salesforce.mjs";
 
 const API_BASE = "https://api.salesforce.com/einstein/ai-agent/v1";
 
@@ -30,15 +35,15 @@ const session = await request(
       externalSessionKey: randomUUID(),
       instanceConfig: { endpoint: myDomainUrl },
       streamingCapabilities: { chunkTypes: ["Text"] },
-      // Client credentials carry no end user, so the session runs as the user
-      // assigned to the agent.
+      // Run the session as the user assigned to the agent, not as the Run As
+      // user behind the access token.
       bypassUser: true,
     }),
   },
 );
 const sessionUrl = `${API_BASE}/sessions/${session.sessionId}`;
 
-try {
+async function sendMessage() {
   const reply = await request("send message", `${sessionUrl}/messages`, {
     method: "POST",
     headers,
@@ -54,9 +59,13 @@ try {
     throw new Error(`No reply text in response: ${JSON.stringify(reply)}`);
   }
   console.log(`\nuser:  ${text}\nagent: ${replyText}\n`);
-} finally {
-  await request("end session", sessionUrl, {
+}
+
+function endSession() {
+  return request("end session", sessionUrl, {
     method: "DELETE",
     headers: { ...headers, "x-session-end-reason": "UserRequest" },
   });
 }
+
+await withCleanup(sendMessage, endSession);

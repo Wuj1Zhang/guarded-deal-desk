@@ -10,17 +10,37 @@ export function requireEnv(name) {
 
 export async function request(label, url, options) {
   const startedAt = performance.now();
-  const response = await fetch(url, {
-    ...options,
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const body = await response.text();
+  let response;
+  let body;
+  try {
+    response = await fetch(url, {
+      ...options,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    body = await response.text();
+  } catch (error) {
+    throw new Error(`${label} failed: ${error.message}`, { cause: error });
+  }
   const elapsedMs = Math.round(performance.now() - startedAt);
   console.log(`${label}: HTTP ${response.status} in ${elapsedMs} ms`);
   if (!response.ok) {
     throw new Error(`${label} failed: ${body || "(empty body)"}`);
   }
   return body ? JSON.parse(body) : {};
+}
+
+// Runs cleanup whether or not the work succeeds. A plain finally block would let
+// a cleanup failure replace the error that caused it.
+export async function withCleanup(work, cleanup) {
+  try {
+    await work();
+  } catch (error) {
+    await cleanup().catch((cleanupError) =>
+      console.error(`cleanup also failed: ${cleanupError.message}`),
+    );
+    throw error;
+  }
+  await cleanup();
 }
 
 export async function getAccessToken(myDomainUrl) {

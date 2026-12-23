@@ -81,6 +81,7 @@ function publish(token, myDomainUrl, message) {
 const myDomainUrl = requireEnv("SALESFORCE_MY_DOMAIN_URL");
 const token = await getAccessToken(myDomainUrl);
 const client = createClient(token, myDomainUrl);
+let stream;
 
 try {
   const topic = await unary(client, "getTopic", { topicName: TOPIC });
@@ -94,7 +95,7 @@ try {
   const message = `spike ${randomUUID()}`;
 
   await new Promise((resolve, reject) => {
-    const stream = client.subscribe({ deadline: Date.now() + TIMEOUT_MS });
+    stream = client.subscribe({ deadline: Date.now() + TIMEOUT_MS });
     stream.on("error", reject);
     stream.on("end", () => reject(new Error("The server closed the stream")));
 
@@ -124,5 +125,8 @@ try {
     publish(token, myDomainUrl, message).catch(reject);
   });
 } finally {
+  // close() leaves active calls running, which would keep the process alive
+  // until the stream deadline.
+  stream?.cancel();
   client.close();
 }

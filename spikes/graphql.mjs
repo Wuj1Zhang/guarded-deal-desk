@@ -4,7 +4,12 @@
 // Usage, from the repository root:
 //   node --env-file=.env spikes/graphql.mjs
 
-import { getAccessToken, request, requireEnv } from "./salesforce.mjs";
+import {
+  getAccessToken,
+  request,
+  requireEnv,
+  withCleanup,
+} from "./salesforce.mjs";
 
 const API_PATH = "/services/data/v68.0";
 
@@ -72,7 +77,7 @@ const opportunity = await callApi(
   },
 );
 
-try {
+async function readBackQuote() {
   const quote = await callApi("create quote", "POST", "/sobjects/Quote", {
     Name: "Synthetic Spike Quote",
     OpportunityId: opportunity.id,
@@ -86,11 +91,16 @@ try {
   }
   console.log(`\nopportunity: ${node.Name.value} (${node.StageName.value})`);
   console.log(`quote:       ${quotes[0].Name.value} (${quotes[0].Status.value})\n`);
-} finally {
-  // Deleting the Opportunity also deletes its Quotes.
-  await callApi(
-    "delete opportunity",
+}
+
+// Deleting the Opportunity also deletes its Quotes. The ID is in the label so
+// that a failed delete shows which record was left behind.
+function deleteRecords() {
+  return callApi(
+    `delete opportunity ${opportunity.id}`,
     "DELETE",
     `/sobjects/Opportunity/${opportunity.id}`,
   );
 }
+
+await withCleanup(readBackQuote, deleteRecords);
