@@ -1,7 +1,8 @@
 # Pricing policy notes
 
-Status: design notes. The policy table and the engine are not built yet. All
-policy numbers are synthetic and are not industry benchmarks.
+Status: the policy table is deployed as `Pricing_Policy__mdt`. The engine that
+applies it is not built yet. All policy numbers are synthetic and are not
+industry benchmarks.
 
 ## Known limitations
 

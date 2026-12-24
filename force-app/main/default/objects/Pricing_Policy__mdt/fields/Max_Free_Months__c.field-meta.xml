@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Max_Free_Months__c</fullName>
+    <description>Most free months an approver may grant. Free months are never granted without approval.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <label>Max Free Months</label>
+    <required>true</required>
+    <precision>2</precision>
+    <scale>0</scale>
+    <type>Number</type>
+</CustomField>
