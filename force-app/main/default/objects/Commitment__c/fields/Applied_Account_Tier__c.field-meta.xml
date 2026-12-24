@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Applied_Account_Tier__c</fullName>
+    <description>Account tier when the commitment was created.</description>
+    <label>Applied Account Tier</label>
+    <required>true</required>
+    <length>40</length>
+    <type>Text</type>
+</CustomField>

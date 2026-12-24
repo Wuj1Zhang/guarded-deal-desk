@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Applied_Approval_Limit__c</fullName>
+    <description>Approval limit when the commitment was created, in the unit of Value.</description>
+    <label>Applied Approval Limit</label>
+    <required>true</required>
+    <precision>5</precision>
+    <scale>2</scale>
+    <type>Number</type>
+</CustomField>

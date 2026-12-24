@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Approval_Request__c</fullName>
+    <description>The approved request that allowed this value. Blank if policy allowed it directly.</description>
+    <label>Approval Request</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Approval_Request__c</referenceTo>
+    <relationshipLabel>Commitments</relationshipLabel>
+    <relationshipName>Commitments</relationshipName>
+    <type>Lookup</type>
+</CustomField>
