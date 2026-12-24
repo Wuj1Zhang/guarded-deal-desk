@@ -63,6 +63,20 @@ private class DealRecordsTest {
     Assert.isNull(log.Quote__c);
   }
 
+  // The seed cleanup deletes opportunities and relies on this cascade.
+  @IsTest
+  static void deletingOpportunityRemovesQuoteRecords() {
+    Quote quote = insertQuote();
+    insert newCommitment(quote.Id);
+    insert newApproval(quote.Id);
+
+    delete [SELECT Id FROM Opportunity WHERE Id = :quote.OpportunityId];
+
+    Assert.areEqual(0, [SELECT COUNT() FROM Quote]);
+    Assert.areEqual(0, [SELECT COUNT() FROM Commitment__c]);
+    Assert.areEqual(0, [SELECT COUNT() FROM Approval_Request__c]);
+  }
+
   @IsTest
   static void dealEventPublishes() {
     Deal_Event__e event = new Deal_Event__e(

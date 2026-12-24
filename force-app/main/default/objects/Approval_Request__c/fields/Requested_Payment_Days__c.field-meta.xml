@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Requested_Payment_Days__c</fullName>
-    <description>Payment term requested, in days. Wider than any policy limit so that extreme requests are stored as asked.</description>
+    <description>Payment term requested, in days. Holds up to 99,999, far above any policy limit, so that a request can be stored as asked.</description>
     <label>Requested Payment Days</label>
     <precision>5</precision>
     <scale>0</scale>

@@ -3,23 +3,30 @@
 All records are made up. Names start with `Synthetic `, which is also how the
 cleanup script finds them.
 
-## Load and remove
+## Load
 
-The current user needs the `Deal_Desk_Admin` permission set:
+Run this as an administrator with the `Deal_Desk_Admin` permission set:
 
 ```
 sf org assign permset --name Deal_Desk_Admin
 sf apex run --file data/seed.apex
-sf apex run --file data/unseed.apex
 ```
 
 `seed.apex` stops with an error if synthetic data is already there. It also
-activates the standard price book, which is inactive in a new org.
-`unseed.apex` leaves the price book active.
+activates the standard price book if it is inactive, as it was in this org.
+
+## Remove
+
+```
+sf apex run --file data/unseed.apex
+```
+
+`unseed.apex` leaves the price book active. It also leaves `Guard_Log__c`
+records in place, with a blank quote. Delete those separately.
 
 Do not attach other records to the synthetic accounts and opportunities.
-Deleting a synthetic record also deletes its child records, whatever they are
-called.
+Records that the platform deletes together with their parent are removed too,
+whatever they are called.
 
 Quotes expire 90 days after loading. Run `unseed.apex` and then `seed.apex` to
 renew them.
@@ -49,9 +56,9 @@ least two quotes each:
 sf data query --query "SELECT Tier__c, COUNT(Id) FROM Account WHERE Name LIKE 'Synthetic %' GROUP BY Tier__c"
 sf data query --query "SELECT COUNT() FROM Opportunity WHERE Name LIKE 'Synthetic %'"
 sf data query --query "SELECT COUNT() FROM Quote WHERE Name LIKE 'Synthetic %'"
-sf data query --query "SELECT COUNT() FROM QuoteLineItem WHERE Product2.Family = 'Software'"
-sf data query --query "SELECT COUNT() FROM QuoteLineItem WHERE Product2.Family = 'Services'"
-sf data query --query "SELECT SUM(TotalPrice) FROM QuoteLineItem"
+sf data query --query "SELECT COUNT() FROM QuoteLineItem WHERE Quote.Name LIKE 'Synthetic %' AND Product2.Family = 'Software'"
+sf data query --query "SELECT COUNT() FROM QuoteLineItem WHERE Quote.Name LIKE 'Synthetic %' AND Product2.Family = 'Services'"
+sf data query --query "SELECT SUM(TotalPrice) FROM QuoteLineItem WHERE Quote.Name LIKE 'Synthetic %'"
 ```
 
 Expected: 10 accounts per tier, 60 opportunities, 60 quotes, 42 Software lines,
