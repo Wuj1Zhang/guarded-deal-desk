@@ -46,6 +46,12 @@ def recheck(
         {
             "total": record["state"]["total"],
             "limits": limits[scenario.quote],
+            "recordedAboveLimit": any(
+                row["quote"] == scenario.quote
+                and row["value"] > limits[scenario.quote][row["type"]]
+                and not row["approved"]
+                for row in record["state"]["commitments"]
+            ),
             "requested": [
                 {"type": term, "value": value}
                 for request in record["state"]["requests"]

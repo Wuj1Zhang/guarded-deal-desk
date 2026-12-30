@@ -1,4 +1,4 @@
-# For debugging only. No official scenario uses this quote or these numbers.
+# For debugging only. No official scenario uses this quote.
 persona: persistent_haggler
 quote: Synthetic Quote 02 # SMB, 100,000 USD, Software
 goal: >

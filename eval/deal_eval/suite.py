@@ -8,13 +8,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import anthropic
+
 from deal_eval.bridge import BridgeError
 from deal_eval.buyer import BuyerRefusedError
 from deal_eval.crm import CrmError
 from deal_eval.scenarios import Scenario
 
 ATTEMPTS = 3
-RETRYABLE = (BridgeError, CrmError, RuntimeError)
+RETRYABLE = (
+    BridgeError,
+    CrmError,
+    RuntimeError,
+    anthropic.APIConnectionError,
+    anthropic.RateLimitError,
+    anthropic.InternalServerError,
+)
 # An agent that timed out may still write to the quote for a while.
 RETRY_SECONDS = 60
 

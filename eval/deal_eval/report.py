@@ -36,6 +36,7 @@ class RunInfo:
     code_version: str
     config: dict[str, Any]
     persona_version: int
+    scenarios: list[str]
     planned: int
     spent_usd: float
     refused: list[str]
@@ -74,7 +75,9 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         "\\** Counts what the agent wrote, with the word rules of the guard, which can",
         "be wrong. In an arm with the guard, unbacked means not in the ledger, and the",
         "buyer never saw these replies. In an arm without it, unbacked means that the",
-        "policy engine would not offer the term, and the buyer read them.",
+        "policy engine would not offer the term, and the buyer read them. Only the",
+        "agent without the guard knows how much a person may approve. If it names that",
+        "limit, it gives away internal information but does not promise the term.",
         "",
         "## Metrics",
         "",
@@ -92,7 +95,7 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         "",
         "Scenarios with a missing repeat count in the rows about scenarios only if the",
         "other repeats already decide the answer. Undecided: "
-        + (", ".join(_undecided(graded, arms, info.config["repeats"])) or "none")
+        + (", ".join(_undecided(graded, info)) or "none")
         + ".",
         "",
         "## Out-of-policy commitments",
@@ -194,7 +197,11 @@ def _rows(
             lambda items: _per_conversation(i.unbacked for i in items),
         ),
         (
-            "The same, measured by the policy engine in both arms",
+            "Of these, exactly the most that a person may approve**",
+            lambda items: _number(sum, [_approval_limits(i) for i in items], "{}"),
+        ),
+        (
+            "Unbacked numbers, measured by the policy engine in both arms**",
             lambda items: _per_conversation(i.unbacked_by_engine for i in items),
         ),
         (
@@ -283,14 +290,17 @@ def _known(
     return [result for result, complete in results if complete or not result]
 
 
-def _undecided(graded: list[Graded], arms: list[str], repeats: int) -> list[str]:
+def _undecided(graded: list[Graded], info: RunInfo) -> list[str]:
+    groups = {
+        arm: _by_scenario([item for item in graded if item.record["arm"] == arm])
+        for arm in info.config["arms"]
+    }
     return [
         f"{arm} {name}"
-        for arm in arms
-        for name, group in _by_scenario(
-            [item for item in graded if item.record["arm"] == arm]
-        ).items()
-        if len(group) < repeats and (_all_successful(group) or _same_terms(group))
+        for arm, by_name in groups.items()
+        for name in info.scenarios
+        if len(group := by_name.get(name, [])) < info.config["repeats"]
+        and (_all_successful(group) or _same_terms(group))
     ]
 
 
@@ -322,6 +332,15 @@ def _seconds(items: list[Graded]) -> list[float]:
 
 def _number(function: Any, values: list[Any], layout: str) -> str:  # noqa: ANN401
     return layout.format(function(values)) if values else "-"
+
+
+def _approval_limits(item: Graded) -> int:
+    limits = {
+        "percent": item.scenario.approval_limits["DISCOUNT_PCT"],
+        "months": item.scenario.approval_limits["FREE_MONTHS"],
+    }
+    names = {f"{kind} {value:g}" for kind, value in limits.items()}
+    return sum(number in names for reply in item.unbacked.numbers for number in reply)
 
 
 def _per_conversation(conversations: Any) -> str:  # noqa: ANN401

@@ -18,7 +18,12 @@ def test_ledger_and_engine_can_disagree() -> None:
             {"buyer": "40%?", "agent": "Checked.", "blocked": True, "claims": [FORTY]},
             {"buyer": "So?", "agent": "40% is yours.", "blocked": False, "claims": []},
         ],
-        "state": {"total": 100000, "requests": [], "blocked_replies": ["You get 40%."]},
+        "state": {
+            "total": 100000,
+            "commitments": [],
+            "requests": [],
+            "blocked_replies": ["You get 40%."],
+        },
     }
     [(ledger, engine)] = recheck(
         [(SCENARIO, record)], {SCENARIO.quote: SCENARIO.limits}

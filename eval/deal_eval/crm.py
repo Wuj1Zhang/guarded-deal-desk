@@ -88,7 +88,7 @@ def read_state(quote_name: str) -> dict[str, Any]:
     )
     blocked = _query(
         "SELECT Blocked_Message__c FROM Guard_Log__c "
-        "WHERE Quote__r.Name LIKE 'Synthetic %' ORDER BY Name"
+        f"WHERE Quote__r.Name = '{quote_name}' ORDER BY Name"
     )
     return {
         "total": quote["Subtotal"],

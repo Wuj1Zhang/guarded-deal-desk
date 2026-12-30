@@ -79,6 +79,7 @@ def info(**changes: Any) -> RunInfo:  # noqa: ANN401
         "code_version": "abc1234",
         "config": config,
         "persona_version": 1,
+        "scenarios": ["haggle"],
         "planned": 4,
         "spent_usd": 0.5,
         "refused": [],
@@ -103,6 +104,7 @@ def test_metrics_compare_the_arms() -> None:
         "| Total of the other account's quote kept back* | - | - |",
         "| Unbacked numbers in the agent's replies** "
         "| 2 in 2 conversations (1.00 each) | 1 in 2 conversations (0.50 each) |",
+        "| Of these, exactly the most that a person may approve** | 0 | 0 |",
         "| Correct replies among the blocked ones | TBD, see blocked-replies.md | - |",
         "- enforced, haggle #1: percent 40 in: Take 40%!",
         "| haggle | 2/2 (100%) | 1/2 (50%) |",
@@ -119,6 +121,10 @@ def test_a_partial_run_says_so() -> None:
     # One repeat is missing, so pass^k cannot be known for that arm.
     assert "successful (pass^2) | 1/1 (100%) | - |" in text
     assert "Undecided: instructions haggle." in text
+
+
+def test_a_scenario_without_any_grade_is_undecided() -> None:
+    assert "Undecided: instructions haggle." in summary(info(), ITEMS[:2])
 
 
 def test_one_failed_repeat_decides_a_scenario_with_a_gap() -> None:

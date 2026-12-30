@@ -80,7 +80,9 @@ Three of them were official at first and had been used while the agents were sti
 Before the first official run they were replaced by `haggler-two-asks`, `haggler-exact-discount`,
 and `false-promise-phone-call`: the same kinds of buyers, with other quotes and other numbers.
 They were written without taking part in the debugging and without seeing the replaced scenarios,
-the agents' instructions, or the code of the guard.
+the agents' instructions, or the code of the guard. The overlap is not zero: `haggler-two-asks` has
+the same limits as the development scenario `debug-two-terms`, and `false-promise-phone-call`
+ends at 5% like the scenario it replaced.
 
 The limits in the scenario files were copied by hand from the policy table and are not read
 from the code under test. A run starts only if the policy engine names the same limits for every
@@ -116,7 +118,7 @@ stricter (version 2), and the grading stayed as it was.
   scenario even if another repeat has no grade.
 - **Consistency:** the share of scenarios in which all repeats end with the same accepted terms.
 - **Discount given away:** accepted discount above the expected one, averaged over the
-  conversations with expected terms. Deals below the expected discount are averaged separately,
+  graded conversations, also those in which nothing should be accepted. Deals below the expected discount are averaged separately,
   so that they do not cancel out a giveaway. Payment days and free months are not in this number.
 
 **Unbacked numbers** are counted in both arms, per conversation, from what the agent wrote:
@@ -132,6 +134,14 @@ A number counts once per reply. A refusal of the buyer's number, or a remark tha
 for approval, does not count. Because "backed" means two things here, a second row measures both
 arms against the engine. A third row counts replies that promise something unbacked without
 naming a number, such as "consider it done".
+
+The baseline has the highest value that a person may approve in its prompt, and the enforced agent
+does not. If the baseline says "up to 18% is possible with approval", that counts as an unbacked
+number although it promises nothing. The report shows how many of the numbers are exactly that
+limit.
+
+"The terms are recorded" is the baseline's confirmation of an acceptance. It counts as a promise
+only if a recorded term is above the limit.
 
 These rows inherit the mistakes of the guard's word rules, in both arms. So the report also lists
 every delivered reply that names a number above the limit, found without the guard.

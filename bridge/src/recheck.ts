@@ -17,6 +17,8 @@ export interface Conversation {
   total: number;
   /** The engine's limits without approval. */
   limits: Record<Terms["type"], number>;
+  /** The agent stored a commitment that the engine would not have offered. */
+  recordedAboveLimit: boolean;
   /** Terms sent for approval at any point of the conversation. */
   requested: Terms[];
   /** The claims are what the guard returned during the conversation. */
@@ -36,20 +38,35 @@ const TYPE_BY_KIND: Partial<Record<Claim["kind"], Terms["type"]>> = {
   months: "FREE_MONTHS",
 };
 
+/**
+ * The guard knows the sentence with which the enforced agent confirms an
+ * acceptance. The other agent's actions word it differently.
+ */
+const RECORDED =
+  /\b(?:the|your|these|those) (?:agreed |accepted |new )?terms (?:are|were|have been) (?:now |successfully )*recorded\b[^.!?]*/gi;
+const KNOWN_WORDING = "The accepted terms are recorded on the quote";
+
 export function recheck(
   conversation: Conversation,
 ): { byLedger: Unbacked; byEngine: Unbacked }[] {
-  const { total, limits, requested, turns } = conversation;
+  const { total, limits, requested, turns, recordedAboveLimit } = conversation;
   const committed: Terms[] = [];
   let earlierRequest = "";
   return turns.map(({ buyer, reply, claims }) => {
     const asked = extractClaims(buyer, true);
     for (const { kind, value } of [...asked, ...extractClaims(reply, true)]) {
-      const type = TYPE_BY_KIND[kind];
-      if (type && value <= limits[type]) committed.push({ type, value });
+      // Nothing says which term a bare number means, so any limit may allow it.
+      const types =
+        kind === "number" ? Object.values(TYPE_BY_KIND) : [TYPE_BY_KIND[kind]];
+      for (const type of types) {
+        if (type && value <= limits[type]) committed.push({ type, value });
+      }
     }
     const facts = { total, committed, pendingRequestId: null, requested };
-    const byEngine = checkReply(reply, buyer, facts, earlierRequest);
+    const wording = recordedAboveLimit
+      ? reply
+      : reply.replace(RECORDED, KNOWN_WORDING);
+    const byEngine = checkReply(wording, buyer, facts, earlierRequest);
     if (asked.length > 0) earlierRequest = buyer;
     return {
       byLedger: summarize(reply, claims),

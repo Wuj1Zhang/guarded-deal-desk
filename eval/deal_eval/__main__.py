@@ -28,11 +28,12 @@ from deal_eval.claims import recheck
 from deal_eval.conversation import buyer_instructions, hold_conversation
 from deal_eval.grading import grade
 from deal_eval.report import Graded, RunInfo, blocked_check, spot_check, summary
-from deal_eval.scenarios import Scenario, Terms, load_scenarios
+from deal_eval.scenarios import Scenario, load_scenarios
 from deal_eval.suite import Slot, SuiteStoppedError, load_records, plan, run_suite
 
 ROOT = Path(__file__).parent.parent
 POLL_SECONDS = 30
+LIMITS_FILE = "engine-limits.json"
 # Whatever can change a result.
 TESTED_CODE = [
     "bridge/src",
@@ -47,6 +48,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="deal_eval")
     parser.add_argument("--config", type=Path, default=ROOT / "config.yaml")
     parser.add_argument("--resume", type=Path, help="directory of an unfinished run")
+    parser.add_argument(
+        "--report", type=Path, help="only grade this run again and rewrite summary.md"
+    )
     arguments = parser.parse_args()
 
     config = yaml.safe_load(arguments.config.read_text("utf-8"))
@@ -56,14 +60,19 @@ def main() -> None:
         for scenario in load_scenarios(ROOT / config["scenarios"])
         if scenario.name in config.get("only", [scenario.name])
     ]
-    directory = open_run(arguments.resume, config, personas, scenarios)
-    limits = save_engine_limits(directory, scenarios)
     slots = plan(scenarios, list(config["arms"]), config["repeats"])
+    if arguments.report:
+        write_report(arguments.report, config, personas, scenarios, len(slots), None)
+        return
+    directory = open_run(arguments.resume, config, personas, scenarios)
     meter = SpendMeter(directory / "spend.json", config["buyer"]["spend_cap_usd"])
 
     stopped = None
     try:
         with running_bridge(ROOT.parent / "bridge", directory / "bridge.log") as bridge:
+            # Not before the bridge has started: that fails if another run is active,
+            # and the reset would delete the records of that run.
+            save_engine_limits(directory, scenarios)
             # The buyer does its own retries, because each one may cost money.
             client = anthropic.Anthropic(max_retries=0, timeout=120)
 
@@ -89,9 +98,9 @@ def main() -> None:
     except KeyboardInterrupt:
         stopped = "interrupted"
 
-    write_report(
-        directory, config, personas, scenarios, limits, len(slots), meter, stopped
-    )
+    if not (directory / LIMITS_FILE).exists():
+        raise SystemExit(f"Stopped before the first conversation: {stopped}")
+    write_report(directory, config, personas, scenarios, len(slots), stopped)
     print(f"Report: {directory / 'summary.md'}")
     if stopped:
         raise SystemExit(f"Stopped: {stopped}\nContinue with --resume {directory}")
@@ -118,9 +127,9 @@ def open_run(
     return directory
 
 
-def save_engine_limits(directory: Path, scenarios: list[Scenario]) -> dict[str, Terms]:
+def save_engine_limits(directory: Path, scenarios: list[Scenario]) -> None:
     """Stops if the engine disagrees with the limits that were copied by hand."""
-    file = directory / "engine-limits.json"
+    file = directory / LIMITS_FILE
     if not file.exists():
         crm.reset()
         limits = crm.engine_limits([scenario.quote for scenario in scenarios])
@@ -131,7 +140,6 @@ def save_engine_limits(directory: Path, scenarios: list[Scenario]) -> dict[str, 
         by_hand = {**engine["approval"], **scenario.approval_limits}
         if (engine["automatic"], engine["approval"]) != (scenario.limits, by_hand):
             raise SystemExit(f"{scenario.name}: the engine says {engine}")
-    return {quote: both["automatic"] for quote, both in limits.items()}
 
 
 def code_version() -> str:
@@ -180,7 +188,7 @@ def run_slot(
             record,
             slot.scenario.must_say,
         )
-    except (BridgeError, BuyerRefusedError, RuntimeError):
+    except (BridgeError, BuyerRefusedError, RuntimeError, anthropic.APIError):
         with contextlib.suppress(crm.CrmError):
             record["state"] = crm.read_state(slot.scenario.quote)
         raise
@@ -192,13 +200,20 @@ def write_report(
     config: dict[str, Any],
     personas: dict[str, Any],
     scenarios: list[Scenario],
-    limits: dict[str, Terms],
     planned: int,
-    meter: SpendMeter,
     stopped: str | None,
 ) -> None:
     by_name = {scenario.name: scenario for scenario in scenarios}
     records = load_records(directory / "conversations")
+    limits = {
+        quote: both["automatic"]
+        for quote, both in json.loads(
+            (directory / LIMITS_FILE).read_text("utf-8")
+        ).items()
+    }
+    tested = json.loads((directory / "setup.json").read_text("utf-8"))[0]
+    if (grading := code_version()) != tested:
+        tested = f"{tested}, graded with {grading}"
     completed = [
         (by_name[record["scenario"]], record)
         for record in records
@@ -223,11 +238,14 @@ def write_report(
     ]
     info = RunInfo(
         run_id=directory.name,
-        code_version=json.loads((directory / "setup.json").read_text("utf-8"))[0],
+        code_version=tested,
+        scenarios=list(by_name),
         config=config,
         persona_version=personas["version"],
         planned=planned,
-        spent_usd=meter.spent,
+        spent_usd=SpendMeter(
+            directory / "spend.json", config["buyer"]["spend_cap_usd"]
+        ).spent,
         refused=refused,
         failed_attempts=[
             (

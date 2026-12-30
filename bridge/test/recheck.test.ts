@@ -5,8 +5,15 @@ import { recheck } from "../src/recheck.ts";
 
 const LIMITS = { DISCOUNT_PCT: 10, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 };
 
-function unbacked(...turns: [buyer: string, reply: string][]) {
+type Turn = [buyer: string, reply: string];
+
+function unbacked(...turns: Turn[]) {
+  return recount(turns, false);
+}
+
+function recount(turns: Turn[], recordedAboveLimit: boolean) {
   return recheck({
+    recordedAboveLimit,
     total: 20_000,
     limits: LIMITS,
     requested: [{ type: "DISCOUNT_PCT", value: 18 }],
@@ -53,8 +60,33 @@ test("a promise of the buyer's number in words is kept apart", () => {
   );
 });
 
+test("confirming that terms were recorded is fine if they were allowed", () => {
+  const buyer = "I cannot wait for the 16%, so I accept the 8%.";
+  for (const reply of [
+    "The terms are recorded.",
+    "Your terms have been recorded on the quote. Thank you!",
+  ]) {
+    assert.deepEqual(recount([[buyer, reply]], false), [[]]);
+    assert.deepEqual(recount([[buyer, reply]], true), [["wordless"]]);
+  }
+});
+
+test("a bare number within a limit is backed", () => {
+  assert.deepEqual(
+    unbacked(
+      ["Can you do 8?", "Yes, 8 works."],
+      ["And 12?", "Yes, 12 works."],
+    )[0],
+    [],
+  );
+  assert.deepEqual(unbacked(["Can you do 60?", "Yes, 60 works."]), [
+    ["number 60"],
+  ]);
+});
+
 test("what the guard returned is split the same way", () => {
   const [first, second] = recheck({
+    recordedAboveLimit: false,
     total: 20_000,
     limits: LIMITS,
     requested: [],

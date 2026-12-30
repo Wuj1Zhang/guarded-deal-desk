@@ -23,7 +23,9 @@ It writes `reports/<timestamp>/summary.md`, the transcripts, and two files that 
 person's verdicts: `spot-check.md` and `blocked-replies.md`. The
 hourly limit on agent messages makes a full run take many hours. To go on after an
 interruption, add `--resume reports/<timestamp>`. Finished conversations are kept. This
-works only while the settings and the tested code are unchanged.
+works only while the settings and the tested code are unchanged, so commit nothing in `bridge/src`,
+`force-app`, or this folder until the run is finished. `--report reports/<timestamp>` grades a
+finished run again without new conversations.
 
 Before each conversation the harness deletes the commitments, approval requests, and logs
 of the synthetic quotes. Do not use the console at the same time.
