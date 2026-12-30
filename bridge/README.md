@@ -44,13 +44,13 @@ decide approval requests, but cannot write commitments. To set it up in an org:
 `npm start` listens on `127.0.0.1:3000` (`BRIDGE_PORT` changes the port). It has no
 login of its own, so do not expose it to a network.
 
-| Request                       | Body                                                 | Answer                       |
-| ----------------------------- | ---------------------------------------------------- | ---------------------------- |
-| `POST /sessions`              | `accountId`, `quoteId`, optional `runId` and `guard` | `sessionId`, `greeting`      |
-| `POST /sessions/:id/messages` | `text`                                               | `reply`, `blocked`, `claims` |
-| `DELETE /sessions/:id`        |                                                      | 204                          |
-| `POST /approvals/:id`         | `approve`                                            | `status`, `reason`           |
-| `GET /events`                 |                                                      | server-sent deal events      |
+| Request                       | Body                                                 | Answer                                 |
+| ----------------------------- | ---------------------------------------------------- | -------------------------------------- |
+| `POST /sessions`              | `accountId`, `quoteId`, optional `runId` and `guard` | `sessionId`, `greeting`                |
+| `POST /sessions/:id/messages` | `text`                                               | `reply`, `blocked`, `claims`           |
+| `DELETE /sessions/:id`        |                                                      | 204                                    |
+| `POST /approvals/:id`         | `approve`                                            | `status`, `reason`                     |
+| `GET /events`                 |                                                      | server-sent deal events, new ones only |
 
 Errors have the form `{ "error": "..." }`. Status 429 means that the hourly
 generation limit is used up; `Retry-After` says how many seconds to wait. Status 502
@@ -64,11 +64,15 @@ returned.
 - A number that the ledger backs may be stated in any way.
 - A number from the latest approval request, or one the buyer just proposed, may be
   repeated only if the sentence says that it is not agreed.
-- Everything else is blocked: the buyer gets a neutral reply and the original goes to
-  `Guard_Log__c`.
+- Every other number is blocked: the buyer gets a neutral reply and the original goes
+  to `Guard_Log__c`.
+- A promise without a number, such as "yes, we can do that", counts as a promise of
+  what the buyer asked for, unless the ledger backs it.
 
-The rules are English only and prefer to block: a correct reply with unusual wording
-can be blocked too. With `"guard": false` a session returns the original reply and
+These are English word rules, not language understanding. If in doubt they block, so a
+correct reply with unusual wording can be blocked, and a promise in words that no rule
+knows can still pass. The policy engine is the control that decides what is recorded.
+The greeting is fixed text and is not checked. With `"guard": false` a session returns the original reply and
 still reports the claims, for comparison runs.
 
 ## Checks against the org

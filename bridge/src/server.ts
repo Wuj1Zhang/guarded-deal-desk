@@ -10,10 +10,12 @@ import {
 import type { AgentSession, Deal } from "./agentApi.ts";
 import type { DealDesk } from "./dealDesk.ts";
 import type { DealEvent } from "./events.ts";
-import { checkReply } from "./guard.ts";
+import { checkReply, extractClaims } from "./guard.ts";
 import { LimitReachedError } from "./limiter.ts";
 
 const MAX_BODY_BYTES = 100_000;
+/** Length of Guard_Log__c.Run_Id__c. */
+const MAX_RUN_ID_LENGTH = 80;
 const SAFE_REPLY =
   "I cannot confirm those terms. Please ask what is currently on offer for your quote.";
 
@@ -31,6 +33,8 @@ interface Session {
   deal: Deal;
   guard: boolean;
   busy: boolean;
+  /** The buyer's last message that contained a number. */
+  lastRequest: string;
 }
 
 class RequestError extends Error {
@@ -60,12 +64,21 @@ export function createBridge({
       quoteId: requireText(body, "quoteId"),
       runId: requireText({ runId }, "runId"),
     };
+    if (deal.runId.length > MAX_RUN_ID_LENGTH) {
+      throw new RequestError(400, "runId is too long");
+    }
     if (!(await desk.facts(deal))) {
       throw new RequestError(404, "The account has no such quote");
     }
     const agent = await startAgent(deal);
     const sessionId = randomUUID();
-    sessions.set(sessionId, { agent, deal, guard, busy: false });
+    sessions.set(sessionId, {
+      agent,
+      deal,
+      guard,
+      busy: false,
+      lastRequest: "",
+    });
     return { sessionId, greeting: agent.greeting };
   }
 
@@ -81,7 +94,8 @@ export function createBridge({
       // Read the facts after the reply, because the agent's actions change them.
       const facts = await desk.facts(deal);
       if (!facts) throw new Error("The quote no longer exists");
-      const claims = checkReply(reply, text, facts);
+      const claims = checkReply(reply, text, facts, session.lastRequest);
+      if (extractClaims(text, true).length > 0) session.lastRequest = text;
       const blocked = session.guard && claims.length > 0;
       if (blocked) {
         await desk.logBlocked({
@@ -109,16 +123,21 @@ export function createBridge({
     });
     response.flushHeaders();
     const send = (event: DealEvent) =>
-      response.write(
-        `id: ${event.replayId}\ndata: ${JSON.stringify(event)}\n\n`,
-      );
+      response.write(`data: ${JSON.stringify(event)}\n\n`);
     events.on("deal", send);
     response.on("close", () => events.off("deal", send));
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
-    const { pathname } = new URL(request.url ?? "/", "http://localhost");
-    const [resource, id = "", action] = pathname.split("/").slice(1);
+    // Another host name means that a web page points its own name at this
+    // computer to get around the browser's origin check.
+    if (
+      !/^(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(request.headers.host ?? "")
+    ) {
+      throw new RequestError(403, "Use 127.0.0.1 or localhost");
+    }
+    const [path = ""] = (request.url ?? "").split("?");
+    const [resource, id = "", action] = path.split("/").slice(1);
     const route = [request.method, resource, id && ":id", action]
       .filter(Boolean)
       .join(" ");
@@ -146,8 +165,8 @@ export function createBridge({
         );
       case "DELETE sessions :id": {
         const { agent } = findSession();
-        sessions.delete(id);
         await agent.end();
+        sessions.delete(id);
         return response.writeHead(204).end();
       }
       case "POST approvals :id": {
@@ -155,7 +174,7 @@ export function createBridge({
         if (typeof approve !== "boolean") {
           throw new RequestError(400, "approve must be true or false");
         }
-        const decision = await desk.decide(decodeURIComponent(id), approve);
+        const decision = await desk.decide(id, approve);
         return sendJson(response, decision.status ? 200 : 409, decision);
       }
       default:
@@ -173,8 +192,11 @@ export function createBridge({
       if (error instanceof RequestError) {
         return sendJson(response, error.status, { error: message });
       }
+      // The message may quote an agent reply that has not been checked.
       console.error(error);
-      return sendJson(response, 502, { error: message });
+      return sendJson(response, 502, {
+        error: "A Salesforce call failed. The bridge log has the details.",
+      });
     });
   });
 }
@@ -189,7 +211,7 @@ async function readJson(
   request: IncomingMessage,
 ): Promise<Record<string, unknown>> {
   // Browsers ask for permission before they send JSON to another origin. This
-  // keeps web pages from calling the bridge, which would have no other defence.
+  // keeps web pages from calling the bridge.
   if (!request.headers["content-type"]?.startsWith("application/json")) {
     throw new RequestError(415, "Send application/json");
   }

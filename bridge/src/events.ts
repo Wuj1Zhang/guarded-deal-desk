@@ -125,6 +125,7 @@ async function readStream(
   savePosition: (replayId: Buffer) => void,
 ): Promise<never> {
   const metadata = metadataFor(await getOrg(), orgId);
+  signal.throwIfAborted();
   const types = new Map<string, Type>();
   const stream = (
     client as unknown as {
@@ -147,13 +148,15 @@ async function readStream(
           type = await fetchType(client, metadata, event.schemaId);
           types.set(event.schemaId, type);
         }
-        const payload = type.fromBuffer(event.payload) as Payload;
-        onEvent({
-          replayId: replayId.toString("base64"),
-          quoteId: payload.Quote_Id__c?.string ?? null,
-          type: payload.Event_Type__c?.string ?? null,
-          summary: payload.Payload_Summary__c?.string ?? null,
-        });
+        const payload = decode(type, event.payload);
+        if (payload) {
+          onEvent({
+            replayId: replayId.toString("base64"),
+            quoteId: payload.Quote_Id__c?.string ?? null,
+            type: payload.Event_Type__c?.string ?? null,
+            summary: payload.Payload_Summary__c?.string ?? null,
+          });
+        }
         savePosition(replayId);
       }
       if (response.events.length === 0) savePosition(response.latestReplayId);
@@ -166,6 +169,16 @@ async function readStream(
     clearTimeout(silence);
     signal.removeEventListener("abort", cancel);
     stream.cancel();
+  }
+}
+
+/** Null for an unreadable event. Retrying it would block all later ones. */
+function decode(type: Type, payload: Buffer): Payload | null {
+  try {
+    return type.fromBuffer(payload) as Payload;
+  } catch (error) {
+    console.error(`Skipped an unreadable event: ${String(error)}`);
+    return null;
   }
 }
 

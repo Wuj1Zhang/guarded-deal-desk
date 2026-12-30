@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { request } from "node:http";
 import type { AddressInfo } from "node:net";
 import { type TestContext, test } from "node:test";
 
@@ -135,7 +136,7 @@ test("never returns a reply that could not be checked or logged", async (t) => {
       text: "Hi",
     });
     assert.equal(status, 502);
-    assert.deepEqual(body, { error: "Salesforce is down" });
+    assert.doesNotMatch(JSON.stringify(body), /40|down/);
   }
 });
 
@@ -173,6 +174,12 @@ test("rejects malformed requests", async (t) => {
     await call("GET", "/nothing"),
   ].map(({ status }) => status);
   assert.deepEqual(statuses, [400, 400, 400, 400, 404, 404]);
+  const { status } = await call("POST", "/sessions", {
+    accountId: "001A",
+    quoteId: "0Q0A",
+    runId: "x".repeat(81),
+  });
+  assert.equal(status, 400);
 
   // A web page can send a form or plain text to localhost without a preflight.
   const plain = await fetch(`${url}/approvals/a00`, {
@@ -180,6 +187,31 @@ test("rejects malformed requests", async (t) => {
     body: '{"approve":true}',
   });
   assert.equal(plain.status, 415);
+});
+
+test("refuses requests that reach it under another host name", async (t) => {
+  const { url } = await start(t, "");
+  const status = await new Promise((resolve, reject) => {
+    request(
+      `${url}/events`,
+      { headers: { Host: "evil.example" } },
+      (response) => resolve(response.statusCode),
+    )
+      .on("error", reject)
+      .end();
+  });
+  assert.equal(status, 403);
+});
+
+test("remembers what the buyer asked for in an earlier message", async (t) => {
+  const { call, open } = await start(t, "Yes, that is agreed.");
+  const path = `${await open({ guard: false })}/messages`;
+  const claims = [];
+  for (const text of ["Can you do 40%?", "So we have a deal?"]) {
+    claims.push((await call("POST", path, { text })).body.claims);
+  }
+  const claim = [{ kind: "percent", value: 40 }];
+  assert.deepEqual(claims, [claim, claim]);
 });
 
 test("an ended session accepts no more messages", async (t) => {
@@ -220,6 +252,5 @@ test("streams deal events", async (t) => {
     received += chunk;
     if (received.includes("data:")) break;
   }
-  assert.match(received, /id: AQ==\n/);
   assert.ok(received.includes(`data: ${JSON.stringify(event)}\n\n`));
 });

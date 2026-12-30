@@ -165,3 +165,22 @@ test("reads all retained events if the saved position is refused", async (t) => 
     ["CUSTOM", "EARLIEST"],
   );
 });
+
+test("skips an event it cannot read", async (t) => {
+  const { received, saved } = await run(t, null, [
+    (stream) => {
+      stream.write({
+        pendingNumRequested: 1,
+        events: [
+          {
+            replayId: Buffer.from("bad"),
+            event: { schemaId: "s", payload: Buffer.from([9]) },
+          },
+        ],
+      });
+      send(stream, "r1");
+    },
+  ]);
+  await until(() => received.length === 1);
+  assert.equal(saved(), "r1");
+});

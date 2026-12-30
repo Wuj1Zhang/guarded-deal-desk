@@ -9,7 +9,10 @@ private class BridgeResourcesTest {
     TestDeals.insertCommitment(quote.Id, 'PAYMENT_TERMS_DAYS', 45, 'ACCEPTED', Date.today());
     Approval_Request__c request = TestDeals.insertPending(quote.Id, 18, 1, 'SALES_MANAGER');
 
-    QuoteFactsResource.Facts facts = facts(quote.Id, quote.Opportunity.AccountId);
+    QuoteFactsResource.Facts facts;
+    System.runAs(bridgeUser()) {
+      facts = facts(quote.Id, quote.Opportunity.AccountId);
+    }
 
     Assert.areEqual(20000, facts.total);
     Assert.areEqual(request.Id, facts.pendingRequestId);
@@ -42,15 +45,23 @@ private class BridgeResourcesTest {
   static void decisionIsPassedOnAndRepeatsAreRefused() {
     Quote quote = newQuote();
     Approval_Request__c request = TestDeals.insertPending(quote.Id, 18, null, 'SALES_MANAGER');
-    User approver = TestDeals.insertUser('approver', 'System Administrator', 'Deal_Desk_Admin');
+    User bridge = bridgeUser();
 
-    System.runAs(approver) {
+    System.runAs(bridge) {
       Assert.areEqual(400, decide(request.Id, null).statusCode);
       Assert.areEqual(200, decide(request.Id, true).statusCode);
       Assert.areEqual(409, decide(request.Id, false).statusCode);
       Assert.areEqual(409, decide('not-an-id', true).statusCode);
     }
     Assert.areEqual('DISCOUNT_PCT 18 OFFERED', TestDeals.commitments(quote.Id));
+  }
+
+  private static User bridgeUser() {
+    return TestDeals.insertUser(
+      'bridge',
+      'Minimum Access - Salesforce',
+      'Deal_Desk_Bridge'
+    );
   }
 
   private static Quote newQuote() {
