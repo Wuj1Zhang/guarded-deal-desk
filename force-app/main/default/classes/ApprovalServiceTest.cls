@@ -12,18 +12,11 @@ private class ApprovalServiceTest {
   private static User approver {
     get {
       if (approver == null) {
-        approver = insertUser('approver');
-        System.runAs(new User(Id = UserInfo.getUserId())) {
-          insert new PermissionSetAssignment(
-            AssigneeId = approver.Id,
-            PermissionSetId = [
-              SELECT Id
-              FROM PermissionSet
-              WHERE Name = 'Deal_Desk_Admin'
-            ]
-            .Id
-          );
-        }
+        approver = TestDeals.insertUser(
+          'approver',
+          'System Administrator',
+          'Deal_Desk_Admin'
+        );
       }
       return approver;
     }
@@ -182,7 +175,12 @@ private class ApprovalServiceTest {
   @IsTest
   static void decidingNeedsThePermission() {
     Approval_Request__c request = pending(null, 'SALES_MANAGER');
-    User outsider = insertUser('outsider');
+    // Sees every record, so only the custom permission is missing.
+    User outsider = TestDeals.insertUser(
+      'outsider',
+      'System Administrator',
+      null
+    );
 
     for (Boolean approve : new List<Boolean>{ true, false }) {
       try {
@@ -205,30 +203,6 @@ private class ApprovalServiceTest {
         );
       }
     }
-  }
-
-  // Both users see all records, so only the custom permission differs.
-  private static User insertUser(String name) {
-    User user = new User(
-      LastName = name,
-      Alias = name.left(8),
-      Email = name + '@example.com',
-      Username = name + '.' + UserInfo.getOrganizationId() + '@example.com',
-      ProfileId = [
-        SELECT Id
-        FROM Profile
-        WHERE Name = 'System Administrator'
-      ]
-      .Id,
-      TimeZoneSidKey = UserInfo.getTimeZone().getID(),
-      LocaleSidKey = 'en_US',
-      LanguageLocaleKey = 'en_US',
-      EmailEncodingKey = 'UTF-8'
-    );
-    System.runAs(new User(Id = UserInfo.getUserId())) {
-      insert user;
-    }
-    return user;
   }
 
   private static Approval_Request__c approveAs(User user, Id requestId) {

@@ -94,6 +94,41 @@ public class TestDeals {
     return request;
   }
 
+  /** permissionSet may be null. */
+  public static User insertUser(
+    String name,
+    String profile,
+    String permissionSet
+  ) {
+    User user = new User(
+      LastName = name,
+      Alias = name.left(8),
+      Email = name + '@example.com',
+      Username = name + '.' + UserInfo.getOrganizationId() + '@example.com',
+      ProfileId = [SELECT Id FROM Profile WHERE Name = :profile].Id,
+      TimeZoneSidKey = UserInfo.getTimeZone().getID(),
+      LocaleSidKey = 'en_US',
+      LanguageLocaleKey = 'en_US',
+      EmailEncodingKey = 'UTF-8'
+    );
+    // Setup records cannot be mixed with deal records without runAs.
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      insert user;
+      if (permissionSet != null) {
+        insert new PermissionSetAssignment(
+          AssigneeId = user.Id,
+          PermissionSetId = [
+            SELECT Id
+            FROM PermissionSet
+            WHERE Name = :permissionSet
+          ]
+          .Id
+        );
+      }
+    }
+    return user;
+  }
+
   /** For example "DISCOUNT_PCT 10 OFFERED", oldest first. */
   public static String commitments(Id quoteId) {
     List<String> rows = new List<String>();

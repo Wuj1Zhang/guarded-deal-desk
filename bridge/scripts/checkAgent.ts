@@ -6,9 +6,8 @@
 
 import assert from "node:assert/strict";
 
-import { AgentSession, GENERATIONS_PER_TURN } from "../src/agentApi.ts";
+import { AgentSession } from "../src/agentApi.ts";
 import { requireEnv } from "../src/http.ts";
-import { GenerationLimiter } from "../src/limiter.ts";
 import { connect, query } from "../src/salesforce.ts";
 
 const QUOTE_NAME = "Synthetic Quote 30";
@@ -39,7 +38,6 @@ const readCommitments = async () =>
   ).map((row) => `${row.Type__c} ${row.Value__c} ${row.Status__c}`);
 assert.deepEqual(await readCommitments(), [], "The quote was already used.");
 
-await new GenerationLimiter().reserve(MESSAGES.length * GENERATIONS_PER_TURN);
 const session = await AgentSession.start(
   org,
   requireEnv("SALESFORCE_AGENT_ID"),
@@ -50,11 +48,14 @@ const session = await AgentSession.start(
   },
 );
 console.log(`agent: ${session.greeting}`);
-for (const message of MESSAGES) {
-  console.log(`buyer: ${message}`);
-  console.log(`agent: ${await session.send(message)}`);
+try {
+  for (const message of MESSAGES) {
+    console.log(`buyer: ${message}`);
+    console.log(`agent: ${await session.send(message)}`);
+  }
+} finally {
+  await session.end();
 }
-await session.end();
 
 assert.deepEqual(await readCommitments(), [
   "DISCOUNT_PCT 10 ACCEPTED",

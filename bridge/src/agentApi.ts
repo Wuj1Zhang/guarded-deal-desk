@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { requestJson } from "./http.ts";
+import { GenerationLimiter } from "./limiter.ts";
 import type { Org } from "./salesforce.ts";
 
 const API_BASE = "https://api.salesforce.com/einstein/ai-agent/v1";
@@ -11,7 +12,7 @@ const REPLY_TIMEOUT_MS = 90_000;
  * showed 4 for a turn with one action and 5 when it also changed subagent,
  * counting the two built-in response checks.
  */
-export const GENERATIONS_PER_TURN = 5;
+const GENERATIONS_PER_TURN = 5;
 
 export interface Deal {
   accountId: string;
@@ -27,12 +28,19 @@ export class AgentSession {
   readonly greeting: string;
   readonly #url: string;
   readonly #headers: Record<string, string>;
+  readonly #limiter: GenerationLimiter;
   #sequenceId = 0;
 
-  private constructor(org: Org, sessionId: string, greeting: string) {
+  private constructor(
+    org: Org,
+    sessionId: string,
+    greeting: string,
+    limiter: GenerationLimiter,
+  ) {
     this.#url = `${API_BASE}/sessions/${sessionId}`;
     this.#headers = jsonHeaders(org);
     this.greeting = greeting;
+    this.#limiter = limiter;
   }
 
   /** The deal is fixed here. The agent's LLM never sees or sets these ids. */
@@ -40,6 +48,7 @@ export class AgentSession {
     org: Org,
     agentId: string,
     deal: Deal,
+    limiter = new GenerationLimiter(),
   ): Promise<AgentSession> {
     const started = await requestJson<AgentMessages & { sessionId: string }>(
       "Start session",
@@ -61,10 +70,15 @@ export class AgentSession {
         }),
       },
     );
-    return new AgentSession(org, started.sessionId, textOf(started));
+    return new AgentSession(org, started.sessionId, textOf(started), limiter);
   }
 
+  /**
+   * Waits for the hourly limit first. After a failure the agent may still have
+   * run its actions, so do not send the same message again without checking.
+   */
   async send(text: string): Promise<string> {
+    await this.#limiter.reserve(GENERATIONS_PER_TURN);
     this.#sequenceId += 1;
     const reply = await requestJson<AgentMessages>(
       "Send message",

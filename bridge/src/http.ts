@@ -11,11 +11,17 @@ export async function requestJson<T>(
   init: RequestInit,
   timeoutMs = 30_000,
 ): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  const body = await response.text();
+  let response: Response;
+  let body: string;
+  try {
+    response = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    body = await response.text();
+  } catch (error) {
+    throw new Error(`${label} failed: ${String(error)}`, { cause: error });
+  }
   if (!response.ok) {
     throw new Error(`${label} failed: HTTP ${response.status} ${body}`);
   }

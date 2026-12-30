@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -48,4 +48,12 @@ test("fails on a damaged state file instead of starting from zero", () => {
   const file = stateFile();
   writeFileSync(file, "not json");
   assert.throws(() => new GenerationLimiter(file, 10).tryReserve(1, 0));
+});
+
+test("waits for a lock held by another process", async () => {
+  const file = stateFile();
+  writeFileSync(`${file}.lock`, "");
+  setTimeout(() => rmSync(`${file}.lock`), 100);
+  await new GenerationLimiter(file, 10).reserve(1);
+  assert.notEqual(new GenerationLimiter(file, 10).tryReserve(10), 0);
 });

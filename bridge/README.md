@@ -29,8 +29,9 @@ become active.
 
 ## Check against the org
 
-Uses about 20 LLM generations. All scripts share one limit of 120 per hour, kept
-in `.state/generations.json`.
+Uses about 20 LLM generations. `AgentSession` keeps all
+scripts under one limit of 120 per hour, counted in `.state/generations.json`. The
+count is wrong if that file is deleted or the clock is moved forward.
 
 ```
 node --env-file=../.env scripts/checkAgent.ts

@@ -29,6 +29,8 @@ interface Reservation {
   count: number;
 }
 
+class LimiterBusyError extends Error {}
+
 /** Counts LLM generations in a sliding hour. The file is shared by processes. */
 export class GenerationLimiter {
   readonly #file: string;
@@ -46,9 +48,15 @@ export class GenerationLimiter {
     }
     mkdirSync(dirname(this.#file), { recursive: true });
     const lock = `${this.#file}.lock`;
-    // Fails if another process holds the lock. A lock left behind by a crash
-    // has to be removed by hand, which is safer than ignoring the limit.
-    closeSync(openSync(lock, "wx"));
+    try {
+      closeSync(openSync(lock, "wx"));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      // Never remove the lock here: without it the limit could be exceeded.
+      throw new LimiterBusyError(
+        `Another process holds ${lock}. If none is running, delete the file.`,
+      );
+    }
     try {
       const active = this.#read().filter(({ at }) => at > now - WINDOW_MS);
       let used = active.reduce((sum, { count }) => sum + count, 0);
@@ -68,11 +76,20 @@ export class GenerationLimiter {
 
   /** Waits until the reservation fits. */
   async reserve(count: number): Promise<void> {
-    let waitMs: number;
-    while ((waitMs = this.tryReserve(count)) > 0) {
-      const minutes = Math.ceil(waitMs / 60_000);
-      console.error(`Generation limit reached, waiting ${minutes} min`);
-      await sleep(waitMs);
+    let collisions = 0;
+    for (;;) {
+      try {
+        const waitMs = this.tryReserve(count);
+        if (waitMs === 0) return;
+        const minutes = Math.ceil(waitMs / 60_000);
+        console.error(`Generation limit reached, waiting ${minutes} min`);
+        await sleep(waitMs);
+      } catch (error) {
+        collisions += 1;
+        if (!(error instanceof LimiterBusyError) || collisions > 20)
+          throw error;
+        await sleep(50);
+      }
     }
   }
 

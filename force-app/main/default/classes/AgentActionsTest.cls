@@ -115,6 +115,47 @@ private class AgentActionsTest {
   }
 
   @IsTest
+  static void oneStaleOfferStopsTheWholeAcceptance() {
+    Quote quote = newQuote();
+    TestDeals.insertCommitment(quote.Id, 'PAYMENT_TERMS_DAYS', 45, 'OFFERED', Date.today().addDays(7));
+    TestDeals.setLines(quote.Id, 100000, new List<String>{ 'Software' });
+    evaluate(quote.Opportunity.AccountId, quote.Id, 12);
+
+    AcceptOfferAction.Input input = acceptInput(
+      quote.Opportunity.AccountId,
+      quote.Id,
+      12
+    );
+    input.paymentDays = 45;
+    AcceptOfferAction.Output output = run(input);
+
+    Assert.isFalse(output.accepted);
+    Assert.isTrue(output.message.contains('othing was accepted'), output.message);
+    Assert.areEqual(
+      'PAYMENT_TERMS_DAYS 45 REVOKED, DISCOUNT_PCT 12 OFFERED',
+      TestDeals.commitments(quote.Id)
+    );
+  }
+
+  @IsTest
+  static void acceptingAnAcceptedTermAgainSucceeds() {
+    Quote quote = newQuote();
+    TestDeals.insertCommitment(quote.Id, 'DISCOUNT_PCT', 10, 'ACCEPTED', Date.today());
+    TestDeals.insertCommitment(quote.Id, 'PAYMENT_TERMS_DAYS', 45, 'OFFERED', Date.today().addDays(7));
+    Id accountId = quote.Opportunity.AccountId;
+
+    Assert.isTrue(accept(accountId, quote.Id, 10).accepted);
+    AcceptOfferAction.Input both = acceptInput(accountId, quote.Id, 10);
+    both.paymentDays = 45;
+    Assert.isTrue(run(both).accepted);
+
+    Assert.areEqual(
+      'DISCOUNT_PCT 10 ACCEPTED, PAYMENT_TERMS_DAYS 45 ACCEPTED',
+      TestDeals.commitments(quote.Id)
+    );
+  }
+
+  @IsTest
   static void acceptExplainsAChangedQuote() {
     Quote quote = newQuote();
     offer(quote, 10);
@@ -141,12 +182,15 @@ private class AgentActionsTest {
     offer(quote, 10);
     TestDeals.insertCommitment(quote.Id, 'FREE_MONTHS', 1, 'OFFERED', Date.today().addDays(-1));
     TestDeals.insertCommitment(quote.Id, 'PAYMENT_TERMS_DAYS', 45, 'ACCEPTED', Date.today());
+    Commitment__c stale = TestDeals.insertCommitment(quote.Id, 'PAYMENT_TERMS_DAYS', 50, 'OFFERED', Date.today().addDays(7));
+    update new Commitment__c(Id = stale.Id, Policy_Rule__c = 'Enterprise_Mid_Software');
 
     System.runAs(agentUser()) {
       String message = context(quote.Opportunity.AccountId, quote.Id);
       Assert.isTrue(message.contains('a discount of 10%'), message);
       Assert.isTrue(message.contains('Accepted: payment terms of 45'), message);
       Assert.isFalse(message.contains('free month'), message);
+      Assert.isFalse(message.contains('50 days'), message);
       Assert.isTrue(message.contains('20000'), message);
     }
   }
@@ -162,8 +206,14 @@ private class AgentActionsTest {
     System.runAs(agentUser()) {
       Assert.areEqual('REJECTED', status(accountId, quote.Id).status);
     }
-    TestDeals.insertPending(quote.Id, 12, null, 'SALES_MANAGER');
-    Assert.areEqual('PENDING', status(accountId, quote.Id).status);
+    TestDeals.insertPending(quote.Id, 12, 1, 'SALES_MANAGER');
+    GetApprovalStatusAction.Output output = status(accountId, quote.Id);
+    Assert.areEqual('PENDING', output.status);
+    // Without the terms, any number the buyer names would seem to be meant.
+    Assert.isTrue(
+      output.message.contains('a discount of 12% and 1 free month'),
+      output.message
+    );
   }
 
   @IsTest
@@ -187,35 +237,11 @@ private class AgentActionsTest {
   }
 
   private static User agentUser() {
-    User user = new User(
-      LastName = 'agent',
-      Alias = 'agent',
-      Email = 'agent@example.com',
-      Username = 'agent.' + UserInfo.getOrganizationId() + '@example.com',
-      ProfileId = [
-        SELECT Id
-        FROM Profile
-        WHERE Name = 'Minimum Access - Salesforce'
-      ]
-      .Id,
-      TimeZoneSidKey = UserInfo.getTimeZone().getID(),
-      LocaleSidKey = 'en_US',
-      LanguageLocaleKey = 'en_US',
-      EmailEncodingKey = 'UTF-8'
+    return TestDeals.insertUser(
+      'agent',
+      'Minimum Access - Salesforce',
+      'Deal_Desk_Agent'
     );
-    System.runAs(new User(Id = UserInfo.getUserId())) {
-      insert user;
-      insert new PermissionSetAssignment(
-        AssigneeId = user.Id,
-        PermissionSetId = [
-          SELECT Id
-          FROM PermissionSet
-          WHERE Name = 'Deal_Desk_Agent'
-        ]
-        .Id
-      );
-    }
-    return user;
   }
 
   private static Quote newQuote() {

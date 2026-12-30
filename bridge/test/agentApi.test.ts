@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, mock, test } from "node:test";
 
 import { AgentSession } from "../src/agentApi.ts";
+import { GenerationLimiter } from "../src/limiter.ts";
 
 const org = { myDomainUrl: "https://example.my.salesforce.com", token: "t" };
 const deal = { accountId: "001A", quoteId: "0Q0A", runId: "run-1" };
+
+function newLimiter(limit = 120): GenerationLimiter {
+  const directory = mkdtempSync(join(tmpdir(), "agent-"));
+  return new GenerationLimiter(join(directory, "generations.json"), limit);
+}
 
 function respondWith(...responses: Response[]) {
   return mock.method(globalThis, "fetch", async () => {
@@ -26,10 +35,12 @@ afterEach(() => mock.restoreAll());
 
 test("binds the deal to the session when it starts", async () => {
   const fetch = respondWith(started());
-  const session = await AgentSession.start(org, "0XxA", deal);
+  const session = await AgentSession.start(org, "0XxA", deal, newLimiter());
 
   assert.equal(session.greeting, "Hello");
-  assert.deepEqual(bodyOf(fetch.mock.calls[0]).variables, [
+  const body = bodyOf(fetch.mock.calls[0]);
+  assert.equal(body.bypassUser, true, "must run as the agent user");
+  assert.deepEqual(body.variables, [
     { name: "account_id", type: "Text", value: "001A" },
     { name: "quote_id", type: "Text", value: "0Q0A" },
     { name: "run_id", type: "Text", value: "run-1" },
@@ -42,7 +53,7 @@ test("numbers messages and joins the parts of a reply", async () => {
     Response.json({ messages: [{ message: "One" }, { message: "Two" }] }),
     Response.json({ messages: [{ message: "Three" }] }),
   );
-  const session = await AgentSession.start(org, "0XxA", deal);
+  const session = await AgentSession.start(org, "0XxA", deal, newLimiter());
 
   assert.equal(await session.send("a"), "One\nTwo");
   assert.equal(await session.send("b"), "Three");
@@ -54,13 +65,39 @@ test("numbers messages and joins the parts of a reply", async () => {
 });
 
 test("an error status or an empty reply is a failure", async () => {
-  respondWith(
+  const fetch = respondWith(
     started(),
     new Response("busy", { status: 503 }),
     Response.json({ messages: [] }),
   );
-  const session = await AgentSession.start(org, "0XxA", deal);
+  const session = await AgentSession.start(org, "0XxA", deal, newLimiter());
 
   await assert.rejects(session.send("a"), /503.*busy/);
   await assert.rejects(session.send("a"), /no reply text/);
+  assert.deepEqual(
+    fetch.mock.calls
+      .slice(1)
+      .map(
+        (call) => (bodyOf(call).message as { sequenceId: number }).sequenceId,
+      ),
+    [1, 2],
+  );
+});
+
+test("sends nothing that the hourly limit does not cover", async () => {
+  const fetch = respondWith(started());
+  const session = await AgentSession.start(org, "0XxA", deal, newLimiter(4));
+
+  await assert.rejects(session.send("a"), /limit/);
+  assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("a network error names the call that failed", async () => {
+  mock.method(globalThis, "fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  await assert.rejects(
+    AgentSession.start(org, "0XxA", deal, newLimiter()),
+    /Start session failed: .*fetch failed/,
+  );
 });

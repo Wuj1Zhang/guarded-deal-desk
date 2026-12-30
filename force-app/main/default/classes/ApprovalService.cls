@@ -154,8 +154,11 @@ public with sharing class ApprovalService {
     return request;
   }
 
-  /** Same scale for every value, because map equality treats 15 and 15.00 as different. */
-  private static Map<String, Decimal> openTerms(Approval_Request__c request) {
+  /**
+   * The terms a person decides on, without those only listed for information.
+   * Map equality treats 15 and 15.00 as different, so all have the same scale.
+   */
+  public static Map<String, Decimal> openTerms(Approval_Request__c request) {
     Map<String, Decimal> terms = new Map<String, Decimal>();
     for (String type : TermFields.VALUE.keySet()) {
       if (

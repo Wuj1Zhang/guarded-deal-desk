@@ -1,10 +1,10 @@
 /** Agent action: how far the latest approval request on the quote is. */
 public with sharing class GetApprovalStatusAction {
-  private static final Map<String, String> MESSAGE_BY_STATUS = new Map<String, String>{
-    'PENDING' => 'The request is waiting for a decision by a person.',
-    'APPROVED' => 'The request was approved. Get the quote context for the terms on offer.',
-    'REJECTED' => 'The request was rejected.',
-    'INVALIDATED' => 'The quote changed before the decision, so the request is no longer valid. The terms have to be requested again.'
+  private static final Map<String, String> TEXT_BY_STATUS = new Map<String, String>{
+    'PENDING' => 'is waiting for a decision by a person.',
+    'APPROVED' => 'was approved by a person. The current offers may have changed since then.',
+    'REJECTED' => 'was rejected.',
+    'INVALIDATED' => 'is no longer valid, because the quote changed before the decision. The terms have to be requested again.'
   };
 
   public class Input {
@@ -27,30 +27,37 @@ public with sharing class GetApprovalStatusAction {
   )
   public static List<Output> run(List<Input> inputs) {
     Input input = (Input) ActionInput.single(inputs);
-    Id accountId = ActionInput.toId(input.accountId);
-    Id quoteId = ActionInput.toId(input.quoteId);
     Output output = new Output();
-    QuoteContext context = QuoteContext.loadLocked(quoteId);
-    if (context == null || !context.belongsTo(accountId)) {
+    QuoteContext context = QuoteContext.loadLocked(
+      ActionInput.toId(input.quoteId)
+    );
+    if (
+      context == null ||
+      !context.belongsTo(ActionInput.toId(input.accountId))
+    ) {
       output.message = PolicyEngine.NOT_FOUND_REASON;
       return new List<Output>{ output };
     }
 
-    // A superseded request always has a newer one, so it is never the latest.
-    List<Approval_Request__c> latest = [
-      SELECT Status__c
-      FROM Approval_Request__c
-      WHERE Quote__c = :quoteId
-      WITH SYSTEM_MODE
-      ORDER BY Name DESC
-      LIMIT 1
-    ];
-    if (latest.isEmpty()) {
+    Approval_Request__c latest = context.latestRequest;
+    if (latest == null) {
       output.message = 'There is no approval request on this quote.';
     } else {
-      output.status = latest[0].Status__c;
-      output.message = MESSAGE_BY_STATUS.get(output.status);
+      output.status = latest.Status__c;
+      output.message =
+        'The request for ' +
+        describe(ApprovalService.openTerms(latest)) +
+        ' ' +
+        TEXT_BY_STATUS.get(latest.Status__c);
     }
     return new List<Output>{ output };
+  }
+
+  private static String describe(Map<String, Decimal> terms) {
+    List<String> parts = new List<String>();
+    for (String type : terms.keySet()) {
+      parts.add(PolicyEngine.describe(type, terms.get(type)));
+    }
+    return String.join(parts, ' and ');
   }
 }

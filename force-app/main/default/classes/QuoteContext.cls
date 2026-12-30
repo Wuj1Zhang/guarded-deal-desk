@@ -10,6 +10,8 @@ public with sharing class QuoteContext {
   public final List<QuoteLineItem> lines;
   /** Offered and accepted commitments, including expired offers. */
   public final List<Commitment__c> commitments;
+  /** Null if there is none. */
+  public final Approval_Request__c latestRequest;
   /** Null if no request is pending. */
   public final Approval_Request__c pendingRequest;
   /** Names of the pricing rules that apply to the quote now. */
@@ -29,8 +31,9 @@ public with sharing class QuoteContext {
       WHERE Quote__c = :quote.Id AND Status__c IN ('OFFERED', 'ACCEPTED')
       WITH SYSTEM_MODE
     ];
-    for (Approval_Request__c request : [
+    List<Approval_Request__c> requests = [
       SELECT
+        Status__c,
         Approver_Level__c,
         Requested_Discount__c,
         Discount_Decision__c,
@@ -40,11 +43,16 @@ public with sharing class QuoteContext {
         Free_Months_Decision__c,
         Status_Reason__c
       FROM Approval_Request__c
-      WHERE Quote__c = :quote.Id AND Status__c = 'PENDING'
+      WHERE Quote__c = :quote.Id
       WITH SYSTEM_MODE
-    ]) {
-      this.pendingRequest = request;
-    }
+      ORDER BY Name DESC
+      LIMIT 1
+    ];
+    this.latestRequest = requests.isEmpty() ? null : requests[0];
+    // A new request supersedes the pending one, so only the latest can be open.
+    this.pendingRequest = latestRequest?.Status__c == 'PENDING'
+      ? latestRequest
+      : null;
     this.ruleNames = PolicyEngine.matchingRuleNames(dealFacts());
   }
 

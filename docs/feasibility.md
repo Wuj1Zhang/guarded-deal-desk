@@ -30,7 +30,7 @@ sf org login web --instance-url https://<my-domain>.my.salesforce.com --set-defa
 
 ## Agent API
 
-Script: `node --env-file=.env spikes/agent-api.mjs`
+The script was replaced by `bridge/src/agentApi.ts`.
 
 Result: passed. All four requests returned HTTP 200 and the agent replied.
 Timings from two runs, so they show the order of magnitude only:
