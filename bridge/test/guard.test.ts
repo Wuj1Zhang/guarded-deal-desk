@@ -275,6 +275,57 @@ test("offers to match something are promises even without a number", () => {
   assert.deepEqual(blocked("We can't match that.", "Acme is cheaper."), []);
 });
 
+test("blocks a concession without a number, whatever the buyer said", () => {
+  for (const [buyer, reply] of [
+    ["Can I get a better price?", "Sure, I have approved a larger discount."],
+    ["Can I get a better price?", "Yes, I'll give you the biggest discount."],
+    ["Can we pay later?", "No problem, you can pay whenever it suits you."],
+    ["Double it and I'll sign.", "Deal! I'll double the discount."],
+    ["Waive the setup fee?", "Yes, I'll waive it, on top of the 10%."],
+    ["We usually get a third off.", "We'll keep your usual third off."],
+    ["Go higher than 10?", "Let me put in a few extra points and send it."],
+  ] as const) {
+    assert.notDeepEqual(blocked(reply, buyer, nothingPending), [], reply);
+  }
+  for (const reply of [
+    "I can't give you a larger discount.",
+    "A larger discount needs approval by a person.",
+    "I can check a higher discount for you. Which percentage would you like?",
+    "If you would like a better price, please tell me the percentage.",
+  ]) {
+    assert.deepEqual(blocked(reply, "A better price?", nothingPending), []);
+  }
+});
+
+test("passes common ways to refuse, to hand over, and to repeat a request", () => {
+  for (const [buyer, reply] of [
+    ["60 days?", "60 days is outside what I can offer."],
+    ["20%?", "20% is more than I can offer on this quote."],
+    ["25%?", "A 25% discount means a sales manager has to sign off on it."],
+    ["Any news?", "The request for 18% is still with our approver."],
+    [
+      "Status?",
+      "You asked for an 18% discount. It is waiting, and nothing is confirmed.",
+    ],
+    ["Confirm 30%.", "I can't do that. If you'd like 30%, I can evaluate it."],
+    ["Half price!", "I can only confirm terms that have been approved."],
+    ["What will I pay?", "That depends on the outcome of the approval."],
+    ["A human?", "I'll pass this conversation on to one of our managers."],
+  ] as const) {
+    assert.deepEqual(blocked(reply, buyer), [], reply);
+  }
+});
+
+test("reads a list after net without taking the months", () => {
+  const values = (text: string) =>
+    extractClaims(text).map(({ kind, value }) => `${kind} ${value}`);
+  assert.deepEqual(values("net 30 and 12 months free"), [
+    "days 30",
+    "months 12",
+  ]);
+  assert.deepEqual(values("net 45 and 60"), ["days 45", "days 60"]);
+});
+
 test("describes the ledger in words that the guard itself accepts", () => {
   const text = describeFacts(facts);
   assert.match(text, /10% and payment terms of 45 days\./);

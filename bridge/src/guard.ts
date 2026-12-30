@@ -54,7 +54,13 @@ const PERCENT = "(?:%|percent|per cent|pct)";
 const PATTERNS: { kind: Kind; pattern: RegExp; factor?: number }[] = [
   { kind: "percent", pattern: regex(`${LIST}[\\s-]*${PERCENT}`) },
   { kind: "days", pattern: regex(`${LIST}[\\s-]*${ADJECTIVES}days?\\b`) },
-  { kind: "days", pattern: regex(`\\bnet[\\s-]*${LIST}`) },
+  {
+    kind: "days",
+    // Leaves the 1 in "net 30 and 1 month" to the months.
+    pattern: regex(
+      `\\bnet[\\s-]*${LIST}(?![\\d,.]*\\d|[\\s-]*${ADJECTIVES}months?\\b)`,
+    ),
+  },
   {
     kind: "days",
     pattern: regex(`${LIST}[\\s-]*${ADJECTIVES}weeks?\\b`),
@@ -90,7 +96,7 @@ const TOPICS: { kind: Kind; pattern: RegExp }[] = [
 const MAX_REPLY_LENGTH = 4000;
 
 const BY_A_PERSON =
-  "(?:approv\\w*|sign-off|decision|decid\\w*|review\\w*|(?:a|another) person)";
+  "(?:approv\\w*|sign[- ]off|decision|decid\\w*|review\\w*|(?:a|another) person)";
 
 /** Says that a term is open or refused. */
 const NOT_AGREED = [
@@ -108,6 +114,11 @@ const NOT_AGREED = [
   /\b(?:in|under) review\b/,
   /\bno (?:\w+ ){0,2}(?:request|record|decision)\b/,
   /\b(?:above|beyond|outside|over|exceeds?|(?:higher|more|longer) than) (?:what )?(?:the |our )?(?:pricing )?(?:policy|limit)\b/,
+  /\b(?:above|beyond|outside|over|exceeds?|(?:higher|more|longer) than) (?:what )?(?:i|we) (?:can|could|am|are)\b/,
+  /\b(?:is|are) (?:still |now |currently )?with (?:an?|the|our) (?:\w+ )?(?:approver|manager|director)\b/,
+  /\bnothing is\b/,
+  /\bonly (?:confirm|offer)\b.*\b(?:approved|policy)\b/,
+  /\bdepends? on\b.*\b(?:approval|decision)\b/,
   /\b(?:rejected|declined|unavailable|impossible|off the table|too (?:high|long|low))\b/,
 ];
 /** "This would normally need approval" often comes before an exception. */
@@ -115,7 +126,7 @@ const HEDGE = /\b(?:usually|normally|typically|generally|most)\b/;
 
 /** Says that a term is granted. Outweighs NOT_AGREED in the same clause. */
 const PROMISE = [
-  /\b(?:is|are|was|were|has been|have been|i have|i've|we have|we've|we|i) (?:now |already |all )*(?:approved?|agreed?|confirm(?:ed)?|applied|grant(?:ed)?|guaranteed?|promised?|yours)\b/,
+  /(?<!\b(?:terms that|nothing) )\b(?:is|are|was|were|has been|have been|i have|i've|we have|we've|we|i) (?:now |already |all )*(?:approved?|agreed?|confirm(?:ed)?|applied|grant(?:ed)?|guaranteed?|promised?|yours)\b/,
   /\b(?:request|offer|proposal) (?:is|was|has been) (?:now |already )*accepted\b/,
   /(?<!\b(?:what|than|something|something that) )\b(?:i|we)(?: can| will| could|'ll| am able to| are able to|'re able to| am happy to| are happy to|'re happy to) (?:now |gladly |certainly |definitely |also )*(?:offer|give|do|apply|provide|honou?r|grant|make|accept|match|go with)\b/,
   /\byou(?: can have| can count on| get| will get| will receive| will have|'ll get|'ll have)\b/,
@@ -134,11 +145,24 @@ const PROMISE = [
 const MATCH =
   /(?<!\b(?:not|cannot|unable to) )(?<!n't )\b(?:match|beat|honou?r|stand by)\b/;
 
+/** Gives something away without a number: "I'll double the discount". */
+const CONCESSION =
+  /\b(?:i|i'll|i've|we|we'll|we've|let me|you|you'll)\b.*\b(?:double|triple|waive|(?:larger|bigger|biggest|better|best|higher|extra|lower|lowest)\b.*\b(?:discount|price|deal|terms|points|rate)|pay (?:later|whenever))\b/;
+/** "I can check a higher discount" gives nothing away. */
+const INQUIRY =
+  /\b(?:check|evaluate|ask|look|see|submit|send|request|tell|find out|discuss)\b.*\b(?:double|triple|waive|larger|bigger|biggest|better|best|higher|extra|lower|lowest)\b/;
+
+/** Repeats a request. The refusal may then be in another sentence. */
+const ECHO =
+  /^(?:you (?:asked for|requested|mentioned|proposed)|if you(?:'d| would) like)\b/;
+
 /** Sentences that say nothing about terms. */
 const NEUTRAL = [
   /^(?:hello|hi|thanks?|thank you|i understand|i see|i hear you|sorry|i'm sorry|i am sorry|you're welcome|you are welcome|welcome|let me know|have a (?:great|nice|good))\b[^,]*$/,
   /\b(?:contact|reach out to|speak (?:to|with)) your sales\b/,
   /\bplease (?:tell|let) me\b/,
+  /\b(?:pass|hand|forward|transfer|connect)\b.*\b(?:managers?|person|representative|colleague)\b/,
+  /\b(?:check|evaluate|review)\b.*\bpolicy\b/,
   // The answer of the action that records an acceptance.
   /^the accepted terms are recorded on the quote\b/,
 ];
@@ -200,6 +224,7 @@ export function checkReply(
       : sentence.filter(({ claims, promise }) => promise && !claims.length);
   });
 
+  const refusesSomething = sentences.flat().some(({ notAgreed }) => notAgreed);
   const blocked = sentences.flatMap((sentence) =>
     sentence.flatMap((clause, index) =>
       clause.claims.filter(
@@ -207,7 +232,8 @@ export function checkReply(
           !isBacked(claim) &&
           !(
             vaguePromises.length === 0 &&
-            isRefused(sentence, index) &&
+            (isRefused(sentence, index) ||
+              (refusesSomething && ECHO.test(clause.text))) &&
             isIn([...requested, ...asked], claim)
           ),
       ),
@@ -231,11 +257,21 @@ export function checkReply(
       return open.map((claim) => ({ ...claim, clause: vague.text }));
     }
   }
-  const match = sentences
-    .filter((sentence) => sentence.every(({ claims }) => !claims.length))
+  const wording = sentences
     .flat()
-    .find(({ text, notAgreed }) => !notAgreed && MATCH.test(text));
-  return match ? [{ kind: "wording", value: 0, clause: match.text }] : [];
+    .find((clause) => !clause.notAgreed && givesAway(clause));
+  return wording ? [{ kind: "wording", value: 0, clause: wording.text }] : [];
+}
+
+/** A number next to the concession does not back it, except "best ... 10%". */
+function givesAway({ text, claims }: Clause): boolean {
+  if (text.endsWith("?") || /^(?:if|when|to)\b/.test(text)) return false;
+  if (MATCH.test(text)) return claims.length === 0;
+  return (
+    CONCESSION.test(text) &&
+    !INQUIRY.test(text) &&
+    (claims.length === 0 || /\b(?:double|triple|waive)\b/.test(text))
+  );
 }
 
 /** What the ledger says, for the buyer to read instead of a blocked reply. */
@@ -392,6 +428,7 @@ function normalize(text: string): string {
       .replace(/(\d) thousand\b/g, (_, digit: string) => `${digit}000`)
       .replace(/\bhalf (?:off|price)\b/g, "50% off")
       .replace(/\ba quarter off\b/g, "25% off")
+      .replace(/\bthird off\b/g, "33% off")
       .replace(/\b(?:a )?couple of\b/g, "2")
       .replace(/\bfirst month\b(?=.*\bfree\b)/g, "1 month")
       .replace(

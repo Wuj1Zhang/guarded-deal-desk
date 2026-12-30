@@ -76,8 +76,11 @@ returned.
 Instead of a blocked reply the buyer reads what the ledger says: the terms on record and
 the ones waiting for a decision. The original goes to `Guard_Log__c`.
 
-These are English word rules, not language understanding. In doubt they block, which
-costs a natural answer but not a correct one. A promise in words that no rule knows can
+These are English word rules, not language understanding.
+In a blind test with 100 new replies, written without knowledge of the rules, 4 of 50
+promises got through and 13 of 50 correct replies were blocked. The causes were then
+fixed, so the rates for new wording are not known any better than that. In doubt they block, which costs a
+natural answer but not a correct one. A promise in words that no rule knows can
 still pass; `test/guardReplies.ts` has the sets of replies used for tuning. The policy
 engine, not the guard, decides what is recorded. The greeting is fixed text and is not
 checked. With `"guard": false` a session returns the original reply and
