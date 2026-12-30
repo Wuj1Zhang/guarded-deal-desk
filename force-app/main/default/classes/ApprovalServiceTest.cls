@@ -63,6 +63,14 @@ private class ApprovalServiceTest {
     Approval_Request__c servicesAdded = pending(null, 'SALES_MANAGER');
     TestDeals.setLines(servicesAdded.Quote__c, 20000, MIXED);
     approve('H2', servicesAdded, 'INVALIDATED', ONLY_OLD_OFFER);
+    String reason = [
+      SELECT Status_Reason__c
+      FROM Approval_Request__c
+      WHERE Id = :servicesAdded.Id
+    ]
+    .Status_Reason__c;
+    // The ledger holds no 5%, so the reason must not mention it.
+    Assert.isFalse(reason.contains('5%'), 'H2: ' + reason);
 
     Approval_Request__c expired = pending(null, 'SALES_MANAGER');
     update new Quote(
@@ -106,6 +114,28 @@ private class ApprovalServiceTest {
   }
 
   @IsTest
+  static void approvalReplacesAnOfferFromAChangedDeal() {
+    Approval_Request__c request = pending(null, 'SALES_MANAGER');
+    Commitment__c stale = TestDeals.insertCommitment(
+      request.Quote__c,
+      'DISCOUNT_PCT',
+      18,
+      'OFFERED',
+      Date.today().addDays(7)
+    );
+    update new Commitment__c(
+      Id = stale.Id,
+      Policy_Rule__c = 'Enterprise_Mid_Software'
+    );
+    approve(
+      'stale offer',
+      request,
+      'APPROVED',
+      'DISCOUNT_PCT 10 REVOKED, DISCOUNT_PCT 18 REVOKED, DISCOUNT_PCT 18 OFFERED'
+    );
+  }
+
+  @IsTest
   static void rejectKeepsTheCurrentOffer() {
     Approval_Request__c request = pending(null, 'SALES_MANAGER');
 
@@ -135,6 +165,11 @@ private class ApprovalServiceTest {
         }
         Assert.fail('H7: expected an error');
       } catch (ApprovalService.DecisionException error) {
+        Assert.areEqual(
+          '18% NEEDS_APPROVAL APPROVED SALES_MANAGER',
+          TestDeals.requests(request.Quote__c),
+          'H7'
+        );
         Assert.areEqual(
           APPROVED_OFFER,
           TestDeals.commitments(request.Quote__c),

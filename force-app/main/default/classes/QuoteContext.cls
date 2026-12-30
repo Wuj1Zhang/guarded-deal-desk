@@ -3,6 +3,7 @@
  *
  * The deal classes use system mode so that users, including the agent's, need
  * no direct write access to commitments or approvals. Sharing still applies.
+ * Publishing events is the exception: it needs Create on Deal_Event__e.
  */
 public with sharing class QuoteContext {
   public final Quote quote;
@@ -11,6 +12,8 @@ public with sharing class QuoteContext {
   public final List<Commitment__c> commitments;
   /** Null if no request is pending. */
   public final Approval_Request__c pendingRequest;
+  /** Names of the pricing rules that apply to the quote now. */
+  private final String ruleNames;
 
   private QuoteContext(Quote quote) {
     this.quote = quote;
@@ -42,6 +45,7 @@ public with sharing class QuoteContext {
     ]) {
       this.pendingRequest = request;
     }
+    this.ruleNames = PolicyEngine.matchingRuleNames(dealFacts());
   }
 
   /**
@@ -67,7 +71,34 @@ public with sharing class QuoteContext {
     return accountId != null && quote.Opportunity.AccountId == accountId;
   }
 
+  /**
+   * An offer stands only while the quote is valid and the pricing rules it was
+   * made under still apply.
+   */
+  public Boolean isValidOffer(Commitment__c commitment) {
+    return commitment.Status__c == 'OFFERED' &&
+      !isExpiredOffer(commitment) &&
+      (quote.ExpirationDate == null ||
+      quote.ExpirationDate >= Date.today()) &&
+      commitment.Policy_Rule__c == ruleNames;
+  }
+
   public PolicyEngine.Context policyContext() {
+    PolicyEngine.Context context = dealFacts();
+    context.activeCommitments = new Map<String, Decimal>();
+    for (Commitment__c commitment : commitments) {
+      Decimal highest = context.activeCommitments.get(commitment.Type__c);
+      if (
+        (commitment.Status__c == 'ACCEPTED' || isValidOffer(commitment)) &&
+        (highest == null || commitment.Value__c > highest)
+      ) {
+        context.activeCommitments.put(commitment.Type__c, commitment.Value__c);
+      }
+    }
+    return context;
+  }
+
+  private PolicyEngine.Context dealFacts() {
     PolicyEngine.Context context = new PolicyEngine.Context();
     context.accountTier = quote.Opportunity.Account.Tier__c;
     context.dealAmount = quote.Subtotal;
@@ -77,16 +108,6 @@ public with sharing class QuoteContext {
     context.productFamilies = new Set<String>();
     for (QuoteLineItem line : lines) {
       context.productFamilies.add(line.Product2.Family);
-    }
-    context.activeCommitments = new Map<String, Decimal>();
-    for (Commitment__c commitment : commitments) {
-      Decimal highest = context.activeCommitments.get(commitment.Type__c);
-      if (
-        !isExpiredOffer(commitment) &&
-        (highest == null || commitment.Value__c > highest)
-      ) {
-        context.activeCommitments.put(commitment.Type__c, commitment.Value__c);
-      }
     }
     return context;
   }

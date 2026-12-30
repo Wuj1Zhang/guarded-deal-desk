@@ -50,8 +50,8 @@ public with sharing class CommitmentLedger {
 
   /**
    * Accepts a valid offer. An accepted discount is applied to every line.
-   * If the deal has changed so that other rules apply, the returned commitment
-   * is REVOKED instead, and the request has to be evaluated again.
+   * If the quote has changed so that the offer no longer stands, the returned
+   * commitment is REVOKED instead, and the request has to be evaluated again.
    */
   public static Commitment__c accept(Id accountId, Id commitmentId) {
     QuoteContext context = contextOf(commitmentId);
@@ -71,10 +71,7 @@ public with sharing class CommitmentLedger {
     if (accepted == null) {
       throw new CommitmentException('This offer is no longer available.');
     }
-    if (
-      accepted.Policy_Rule__c !=
-      PolicyEngine.matchingRuleNames(context.policyContext())
-    ) {
+    if (!context.isValidOffer(accepted)) {
       accepted.Status__c = 'REVOKED';
       update as system accepted;
       publish('COMMITMENT_REVOKED', context, accepted);

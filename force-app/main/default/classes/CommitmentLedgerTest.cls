@@ -76,6 +76,13 @@ private class CommitmentLedgerTest {
       new List<String>{ 'Software', 'Services' }
     );
     assertVoided(otherFamilies, 'K4 families');
+
+    Quote expired = newQuote();
+    update new Quote(
+      Id = expired.Id,
+      ExpirationDate = Date.today().addDays(-1)
+    );
+    assertVoided(expired, 'quote expired after the offer');
   }
 
   private static void assertVoided(Quote quote, String row) {

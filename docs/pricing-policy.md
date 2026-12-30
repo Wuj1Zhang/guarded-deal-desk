@@ -1,8 +1,8 @@
 # Pricing policy notes
 
-Status: the policy table is deployed as `Pricing_Policy__mdt`. The engine that
-applies it is not built yet. All policy numbers are synthetic and are not
-industry benchmarks.
+The policy table is deployed as `Pricing_Policy__mdt` and applied by the
+`PolicyEngine` class. All policy numbers are synthetic and are not industry
+benchmarks.
 
 ## Known limitations
 
@@ -22,6 +22,10 @@ industry benchmarks.
   free month costs relatively more on a shorter contract and less on a longer one.
 - **USD only.** Deal size bands are compared with `Quote.Subtotal` as a plain
   number. There is no currency conversion.
+- **An open term can hold back a new one.** A new approval request also carries
+  the terms still waiting on the old one. If the quote has changed so that an old
+  term is no longer allowed, the whole request becomes invalid and the buyer has
+  to ask again.
 - **Approvers are not tiered.** A request stores the level that should decide it,
   but one permission covers every level. Anyone who has it can approve any
   request.

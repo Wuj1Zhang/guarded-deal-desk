@@ -81,7 +81,9 @@ Amount 20,000 in every row.
 
 ## F. Requests when a discount commitment exists
 
-Enterprise, amount 20,000.
+Enterprise, amount 20,000. An offer counts only while it stands: it has not
+expired, the quote has not expired, and the pricing rules it was made under still
+apply. Otherwise the request is decided as if the offer did not exist.
 
 | Row | Existing commitment | Request | Result | Commitments | Approval |
 | --- | --- | --- | --- | --- | --- |
@@ -162,6 +164,7 @@ writes no records, not even a decision log.
 | K3 | OFFERED 10% that expired yesterday, or REVOKED 10% | error, unchanged |
 | K4 | OFFERED 10%, valid, but the account tier, the deal size band, or the set of product families is no longer the one it was created for | not accepted; the 10% becomes REVOKED and the request has to be evaluated again; the quote does not change |
 | K5 | OFFERED 12%, valid, while 10% is ACCEPTED | 12% ACCEPTED, 10% REVOKED; every quote line gets 12% |
+| K6 | OFFERED 10%, valid, but the quote itself expired after the offer was made | as K4 |
 
 ## L. Other accounts
 

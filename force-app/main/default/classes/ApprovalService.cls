@@ -37,6 +37,10 @@ public with sharing class ApprovalService {
             TermFields.DECISION.get(type),
             PolicyEngine.NEEDS_APPROVAL
           );
+          request.Reason_Summary__c +=
+            ' Still open from the earlier request: ' +
+            PolicyEngine.describe(type, pendingTerms.get(type)) +
+            '.';
         }
       }
       if (
@@ -53,7 +57,7 @@ public with sharing class ApprovalService {
     DealEvents.publish(
       context.quote.Id,
       'APPROVAL_REQUESTED',
-      request.Approver_Level__c + ': ' + result.reason
+      request.Approver_Level__c + ': ' + request.Reason_Summary__c
     );
   }
 
@@ -123,11 +127,12 @@ public with sharing class ApprovalService {
 
   private static String whyInvalid(PolicyEngine.Result result, String level) {
     for (PolicyEngine.Term term : result.terms) {
-      if (
-        term.decision == PolicyEngine.COUNTER ||
-        term.decision == PolicyEngine.REJECT
-      ) {
+      if (term.decision == PolicyEngine.REJECT) {
         return term.reason;
+      }
+      // The counter text names an offer, but none is made here.
+      if (term.decision == PolicyEngine.COUNTER) {
+        return 'Policy no longer allows the requested terms on this quote.';
       }
     }
     return LEVELS.indexOf(result.approverLevel) > LEVELS.indexOf(level)

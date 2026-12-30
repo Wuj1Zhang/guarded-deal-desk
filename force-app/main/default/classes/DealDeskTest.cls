@@ -14,6 +14,14 @@ private class DealDeskTest {
 
   @IsTest
   static void existingOffers() {
+    Quote sameValue = withOffer(10);
+    row('F2', sameValue, 10, null, null, 'AUTO_APPROVE', 'DISCOUNT_PCT 10 OFFERED', '');
+    Assert.areEqual(
+      Date.today().addDays(7),
+      [SELECT Expires_On__c FROM Commitment__c WHERE Quote__c = :sameValue.Id]
+      .Expires_On__c,
+      'F2'
+    );
     row('F1', withOffer(10), 8, null, null, 'AUTO_APPROVE', 'DISCOUNT_PCT 10 OFFERED', '');
     row('F3', withOffer(8), 10, null, null, 'AUTO_APPROVE', 'DISCOUNT_PCT 8 REVOKED, DISCOUNT_PCT 10 OFFERED', '');
     row('F4', withOffer(18), 25, null, null, 'COUNTER', 'DISCOUNT_PCT 18 OFFERED', '');
@@ -63,6 +71,20 @@ private class DealDeskTest {
       '15% NEEDS_APPROVAL PENDING SALES_DIRECTOR',
       TestDeals.requests(quote.Id)
     );
+  }
+
+  // Accepting such an offer would void it, so it must not be promised again.
+  @IsTest
+  static void offerFromAChangedDealNoLongerCounts() {
+    List<String> mixed = new List<String>{ 'Software', 'Services' };
+
+    Quote covered = withOffer(18);
+    TestDeals.setLines(covered.Id, 20000, mixed);
+    row('covered', covered, 18, null, null, 'COUNTER', 'DISCOUNT_PCT 18 REVOKED, DISCOUNT_PCT 5 OFFERED', '');
+
+    Quote countered = withOffer(18);
+    TestDeals.setLines(countered.Id, 20000, mixed);
+    row('countered', countered, 25, null, null, 'COUNTER', 'DISCOUNT_PCT 18 REVOKED, DISCOUNT_PCT 5 OFFERED', '');
   }
 
   @IsTest
@@ -213,6 +235,22 @@ private class DealDeskTest {
     } catch (DealEvents.PublishException error) {
       Assert.areEqual(0, DealEvents.published.size());
     }
+  }
+
+  @IsTest
+  static void approverSeesTermsCarriedOver() {
+    Quote quote = withOffer(10);
+    TestDeals.insertPending(quote.Id, 15, null, 'SALES_MANAGER');
+
+    evaluate(quote, null, null, 1);
+
+    String summary = [
+      SELECT Reason_Summary__c
+      FROM Approval_Request__c
+      WHERE Quote__c = :quote.Id AND Status__c = 'PENDING'
+    ]
+    .Reason_Summary__c;
+    Assert.isTrue(summary.contains('a discount of 15%'), summary);
   }
 
   private static Quote newQuote() {

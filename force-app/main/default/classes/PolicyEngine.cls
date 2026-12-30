@@ -346,7 +346,7 @@ public with sharing class PolicyEngine {
     return current == null ? candidate : Math.min(current, candidate);
   }
 
-  private static String describe(String type, Decimal value) {
+  public static String describe(String type, Decimal value) {
     String amount = value.stripTrailingZeros().toPlainString();
     if (type == DISCOUNT) {
       return 'a discount of ' + amount + '%';
