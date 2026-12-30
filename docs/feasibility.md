@@ -3,8 +3,9 @@
 Findings from the Phase 0 checks against a Developer Edition org with
 Agentforce. API version 68.0, Salesforce CLI 2.162.7, Node 24.16.0.
 
-The scripts in `spikes/` show the passing path. Failures described under
-"Surprises" were seen in one-off checks that are not in the repository.
+The checks were throwaway scripts in `spikes/`. They were removed when the bridge
+replaced them and are still in the git history. Failures described under
+"Surprises" were seen in one-off checks that were never in the repository.
 `Spike_Agent` and `Spike_Event__e` are throwaway and exist only in the org.
 
 On Windows with Node 24.16.0, a script that fails right after a request can exit
@@ -59,8 +60,8 @@ Setup of the External Client App:
 - OAuth scopes on the issued token: `api`, `chatbot_api`, `sfap_api`.
 - JWT-based access tokens for named users are enabled. The Agent API needs a JWT.
 - The client credentials flow is enabled with a Run As user. The spike uses an
-  administrator; replace it with a dedicated low-privilege user before the
-  bridge is built.
+  administrator. The bridge uses a low-privilege user instead, see
+  `bridge/README.md`.
 - The callback URL is a required field even though the client credentials flow
   does not use it. It is set to `https://login.salesforce.com`.
 - PKCE is enforced in this Developer Edition org and cannot be turned off. It
@@ -76,12 +77,7 @@ Surprises:
 
 ## Pub/Sub API
 
-Script:
-
-```
-npm --prefix spikes ci
-node --env-file=.env spikes/pubsub.mjs
-```
+Script: `spikes/pubsub.mjs`
 
 Result: passed. The script subscribes to `Spike_Event__e` over gRPC, publishes one
 event over REST, and decodes the Avro payload of that same event. It arrived
@@ -89,7 +85,7 @@ event over REST, and decodes the Avro payload of that same event. It arrived
 include setting up the subscription, so they are not pure delivery latency.
 
 Setup: `Spike_Event__e` is a high-volume platform event with one text field,
-`Message__c`. `spikes/pubsub_api.proto` is an unmodified copy from
+`Message__c`. `bridge/proto/pubsub_api.proto` is an unmodified copy from
 https://github.com/forcedotcom/pub-sub-api (CC0-1.0).
 
 Surprises:
@@ -110,7 +106,7 @@ Surprises:
 
 ## GraphQL API
 
-Script: `node --env-file=.env spikes/graphql.mjs`
+Script: `spikes/graphql.mjs`
 
 Result: passed. The script creates one synthetic Opportunity with one Quote,
 reads both in a single request (231 ms in one run), and deletes them.
