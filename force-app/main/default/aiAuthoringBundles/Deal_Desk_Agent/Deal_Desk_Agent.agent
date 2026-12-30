@@ -23,6 +23,8 @@ variables:
     run_id: string = ""
         visibility: "External"
         description: "Evaluation run, blank otherwise. Set by the bridge when the session starts."
+    ledger: mutable string = ""
+        description: "Quote total and the terms offered or accepted, read again before each reply"
 
 language:
     default_locale: "en_US"
@@ -88,12 +90,18 @@ start_agent negotiation:
 
     reasoning:
         instructions: ->
-            | When the user asks for a discount, payment terms, or free months, call {!@actions.evaluate_request} with the values they asked for, and tell them what its message says. If they ask for a better deal without a number, or name a price instead of a discount, ask which discount percent, payment days, or free months they want.
+            run @actions.get_quote_context
+                with accountId = @variables.account_id
+                with quoteId = @variables.quote_id
+                set @variables.ledger = @outputs.message
+            | What is on record right now: {!@variables.ledger}
+              This is newer than anything said earlier in the conversation. A person may have approved terms since then.
+              When the user asks for a discount, payment terms, or free months, call {!@actions.evaluate_request} with the values they asked for, and tell them what its message says. If they ask for a better deal without a number, or name a price instead of a discount, ask which discount percent, payment days, or free months they want.
               If the decision is INVALID_REQUEST, ask for a corrected value. The ranges in that message are input rules, not offers.
               Call it again for every new value. Never decide yourself whether a value is allowed.
-              When the user clearly accepts terms that are on offer, call {!@actions.accept_offer} with exactly those terms. A request is not an acceptance.
+              When the user clearly accepts terms, call {!@actions.accept_offer} with exactly those terms and tell them what its message says. A request is not an acceptance.
               When the user asks what is on offer or about the quote itself, call {!@actions.get_quote_context}.
-              If a term needs approval, the request has already been sent. Say that a person has to approve it and that it is not agreed yet. Do not ask whether to send it.
+              If {!@actions.evaluate_request} answers that a term needs approval, the request has already been sent. Say that a person has to approve it and that it is not agreed yet. Do not ask whether to send it.
         actions:
             evaluate_request: @actions.evaluate_request
                 with accountId = @variables.account_id

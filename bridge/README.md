@@ -20,7 +20,7 @@ sf project deploy start --source-dir force-app --dry-run
 sf project deploy start --source-dir force-app
 sf org assign permset --name Deal_Desk_Agent --on-behalf-of <agent user>
 sf agent publish authoring-bundle --api-name Deal_Desk_Agent --skip-retrieve
-sf agent activate --api-name Deal_Desk_Agent
+sf agent activate --api-name Deal_Desk_Agent --version <version>
 sf data query --query "SELECT Id FROM BotDefinition WHERE DeveloperName = 'Deal_Desk_Agent'"
 ```
 

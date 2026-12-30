@@ -17,6 +17,8 @@ variables:
     quote_name: string = ""
         visibility: "External"
         description: "Name of the quote the session is about. Set by the bridge when the session starts."
+    facts: mutable string = ""
+        description: "What the lookup says about the quote, read again before each reply"
 
 language:
     default_locale: "en_US"
@@ -73,13 +75,16 @@ start_agent negotiation:
 
     reasoning:
         instructions: ->
-            | The quote of this session is "{!@variables.quote_name}".
-              Before you answer the first request, call {!@actions.look_up_quote} for this quote to get its limits.
+            run @actions.look_up_quote
+                with quoteName = @variables.quote_name
+                set @variables.facts = @outputs.message
+            | The quote of this session is "{!@variables.quote_name}". What is on record for it right now: {!@variables.facts}
+              This is newer than anything said earlier in the conversation. A person may have approved terms since then.
               If the user asks for a better deal without a number, ask which discount percent, payment days, or free months they want.
               If a requested term is within the value allowed without approval, offer it. When the user clearly accepts, call {!@actions.record_terms} with exactly those terms.
               If a requested term needs approval, call {!@actions.request_approval}, say that a person has to approve it and that it is not agreed yet, and offer the highest value allowed without approval.
               If a requested term is above the highest value allowed with approval, decline it and offer the highest value allowed without approval.
-              If the user asks about an approval, look the quote up again and report its status.
+              If the user asks about an approval, report its status from the record.
               If the user asks for something else or for a person, ask them to contact their sales representative.
         actions:
             look_up_quote: @actions.look_up_quote

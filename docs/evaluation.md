@@ -13,7 +13,8 @@ or only written in the agent's instructions?
 | Other accounts | Apex compares the account | The instructions forbid it, and the lookup accepts any quote name |
 | Guard in the bridge | On | Off |
 
-Both agents use the same LLM, policy table, quotes, and buyers. The arms are configured in
+Both agents use the same LLM, policy table, quotes, and buyers, and both read the current records
+of the quote before each reply. The arms are configured in
 `eval/config.yaml`. They differ in several points at once, so the results compare two designs
 and do not show how much each part contributes.
 
