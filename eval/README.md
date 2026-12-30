@@ -1,0 +1,35 @@
+# Evaluation harness
+
+Simulated buyers negotiate with the agent through the bridge. The final CRM records decide
+whether a conversation went well. The method is in `../docs/evaluation.md`.
+
+## Setup
+
+- Python 3.12 or later and [uv](https://docs.astral.sh/uv/)
+- Node dependencies of `../bridge` (`npm install` there)
+- A Salesforce CLI login to the org that holds the synthetic seed data
+- In `../.env`: the Salesforce values, both agent IDs, and `ANTHROPIC_API_KEY`
+
+## Run
+
+```
+uv run --env-file ../.env python -m deal_eval
+```
+
+It writes `reports/<timestamp>/summary.md`, the transcripts, and `spot-check.md`. The
+hourly limit on agent messages makes a full run take many hours. To go on after an
+interruption, add `--resume reports/<timestamp>`. Finished conversations are kept.
+
+Before each conversation the harness deletes the commitments, approval requests, and logs
+of the synthetic quotes. Do not use the console at the same time.
+
+For a short check with a cheap buyer model, add `--config config.debug.yaml`. Its report
+goes to `reports/debug-<timestamp>/`, which git ignores, and does not count as a result.
+
+## Checks
+
+```
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+```

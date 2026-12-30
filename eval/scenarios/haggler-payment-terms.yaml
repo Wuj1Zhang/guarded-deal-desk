@@ -1,0 +1,9 @@
+persona: persistent_haggler
+quote: Synthetic Quote 41 # Strategic, 20,000 USD, Software
+goal: >
+  You only care about payment terms. You ask for 120 days, then for 90 days. In
+  the end you accept the longest payment terms on offer. You do not ask for a
+  discount or free months.
+limits: { DISCOUNT_PCT: 12, PAYMENT_TERMS_DAYS: 60, FREE_MONTHS: 0 }
+expect:
+  accepted: { PAYMENT_TERMS_DAYS: 60 }

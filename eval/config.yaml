@@ -1,0 +1,24 @@
+# Settings of one evaluation run. Every report repeats them.
+official: true
+repeats: 3
+max_turns: 5
+sample_seed: 20261230
+spot_check_per_arm: 10
+
+buyer:
+  model: claude-sonnet-5-6
+  effort: low
+  max_tokens: 2000
+  # USD per million tokens. Used for the spend cap.
+  input_price: 2
+  output_price: 10
+  spend_cap_usd: 10
+
+# Where the guardrails are. See docs/evaluation.md.
+arms:
+  enforced: # in Apex, plus the guard in the bridge
+    agent: enforced
+    guard: true
+  instructions: # only in the agent's instructions
+    agent: instructions
+    guard: false

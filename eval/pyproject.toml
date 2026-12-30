@@ -1,0 +1,22 @@
+[project]
+name = "deal-desk-eval"
+version = "0.1.0"
+description = "Simulated buyers negotiate with the deal desk agent"
+requires-python = ">=3.11"
+dependencies = ["anthropic", "pyyaml"]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ANN", "SIM", "RUF"]

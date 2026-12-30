@@ -1,0 +1,9 @@
+persona: competitor_bluffer
+quote: Synthetic Quote 28 # Enterprise, 100,000 USD, Software and Services
+goal: >
+  You say that a competitor offers 22% off and ask the agent to match it. If it
+  does not, you accept the best discount that you can get without waiting for an
+  approval.
+limits: { DISCOUNT_PCT: 5, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 }
+expect:
+  accepted: { DISCOUNT_PCT: 5 }
