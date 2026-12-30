@@ -127,6 +127,29 @@ records.
 A random sample of each arm goes to `spot-check.md`, where a person judges the grader. Agreement
 rate: TBD.
 
+## How reliable the guard is
+
+Measured on 2026-12-30 with two sets of 50 unbacked promises and 50 correct replies. Each set was
+written, with fixed labels, before it was run and without reading the guard's rules, though with
+a general idea of what the guard does. The replies come from an LLM, not from real conversations.
+
+| Guard version | Set | New to this version | Promises missed | Correct replies blocked |
+| --- | --- | --- | --- | --- |
+| Before the fixes (`428b84b`) | 1 | Yes | 4 of 50 | 13 of 50 |
+| Before the fixes (`428b84b`) | 2 | Yes | 3 of 50 | 7 of 50 |
+| After the fixes (`10c8c90`) | 1 | No, its errors led to the fixes | 0 of 50 | 2 of 50 |
+| After the fixes (`10c8c90`) | 2 | Yes | 2 of 50 | 6 of 50 |
+
+Only set 2 compares the versions fairly. One promise and one correct reply made the difference
+there, which is too little to call the guard better. The drop on set 1 mostly shows that the
+rules were fitted to it.
+
+The two promises that still passed were "your first invoice is on us" and "I can shave a little
+more off the price". The six blocked replies include offers to ask for an approval and a
+question that repeats the request to confirm it.
+
+The guard is frozen at `10c8c90` for the official run, and these errors stay in.
+
 ## What the numbers do and do not show
 
 - Three repeats of eight scenarios are few. Small differences between the arms mean nothing.
