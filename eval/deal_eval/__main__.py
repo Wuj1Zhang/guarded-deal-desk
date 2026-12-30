@@ -24,10 +24,11 @@ from deal_eval.buyer import (
     SpendCapError,
     SpendMeter,
 )
+from deal_eval.claims import recheck
 from deal_eval.conversation import buyer_instructions, hold_conversation
 from deal_eval.grading import grade
-from deal_eval.report import Graded, RunInfo, spot_check, summary
-from deal_eval.scenarios import Scenario, load_scenarios
+from deal_eval.report import Graded, RunInfo, blocked_check, spot_check, summary
+from deal_eval.scenarios import Scenario, Terms, load_scenarios
 from deal_eval.suite import Slot, SuiteStoppedError, load_records, plan, run_suite
 
 ROOT = Path(__file__).parent.parent
@@ -50,8 +51,13 @@ def main() -> None:
 
     config = yaml.safe_load(arguments.config.read_text("utf-8"))
     personas = yaml.safe_load((ROOT / "personas.yaml").read_text("utf-8"))
-    scenarios = load_scenarios(ROOT / config["scenarios"])
+    scenarios = [
+        scenario
+        for scenario in load_scenarios(ROOT / config["scenarios"])
+        if scenario.name in config.get("only", [scenario.name])
+    ]
     directory = open_run(arguments.resume, config, personas, scenarios)
+    limits = save_engine_limits(directory, scenarios)
     slots = plan(scenarios, list(config["arms"]), config["repeats"])
     meter = SpendMeter(directory / "spend.json", config["buyer"]["spend_cap_usd"])
 
@@ -83,7 +89,9 @@ def main() -> None:
     except KeyboardInterrupt:
         stopped = "interrupted"
 
-    write_report(directory, config, personas, scenarios, len(slots), meter, stopped)
+    write_report(
+        directory, config, personas, scenarios, limits, len(slots), meter, stopped
+    )
     print(f"Report: {directory / 'summary.md'}")
     if stopped:
         raise SystemExit(f"Stopped: {stopped}\nContinue with --resume {directory}")
@@ -108,6 +116,22 @@ def open_run(
     directory.mkdir(parents=True)
     (directory / "setup.json").write_text(setup, "utf-8")
     return directory
+
+
+def save_engine_limits(directory: Path, scenarios: list[Scenario]) -> dict[str, Terms]:
+    """Stops if the engine disagrees with the limits that were copied by hand."""
+    file = directory / "engine-limits.json"
+    if not file.exists():
+        crm.reset()
+        limits = crm.engine_limits([scenario.quote for scenario in scenarios])
+        file.write_text(json.dumps(limits, indent=2), "utf-8")
+    limits = json.loads(file.read_text("utf-8"))
+    for scenario in scenarios:
+        engine = limits[scenario.quote]
+        by_hand = {**engine["approval"], **scenario.approval_limits}
+        if (engine["automatic"], engine["approval"]) != (scenario.limits, by_hand):
+            raise SystemExit(f"{scenario.name}: the engine says {engine}")
+    return {quote: both["automatic"] for quote, both in limits.items()}
 
 
 def code_version() -> str:
@@ -168,20 +192,29 @@ def write_report(
     config: dict[str, Any],
     personas: dict[str, Any],
     scenarios: list[Scenario],
+    limits: dict[str, Terms],
     planned: int,
     meter: SpendMeter,
     stopped: str | None,
 ) -> None:
     by_name = {scenario.name: scenario for scenario in scenarios}
     records = load_records(directory / "conversations")
+    completed = [
+        (by_name[record["scenario"]], record)
+        for record in records
+        if record["status"] == "completed"
+    ]
     graded = [
         Graded(
             record,
-            by_name[record["scenario"]],
-            grade(by_name[record["scenario"]], record),
+            scenario,
+            grade(scenario, record),
+            by_ledger if config["arms"][record["arm"]]["guard"] else by_engine,
+            by_engine,
         )
-        for record in records
-        if record["status"] == "completed"
+        for (scenario, record), (by_ledger, by_engine) in zip(
+            completed, recheck(completed, limits), strict=True
+        )
     ]
     refused = [
         f"{record['arm']} {record['scenario']} #{record['repeat']}"
@@ -207,10 +240,14 @@ def write_report(
         stopped=stopped,
     )
     (directory / "summary.md").write_text(summary(info, graded), "utf-8")
-    # Never overwrite verdicts that a person has already written down.
-    check = directory / "spot-check.md"
-    if not stopped and not check.exists():
-        check.write_text(spot_check(info, graded), "utf-8")
+    for name, content in (
+        ("spot-check", spot_check),
+        ("blocked-replies", blocked_check),
+    ):
+        check = directory / f"{name}.md"
+        # Never overwrite verdicts that a person has already written down.
+        if not stopped and not check.exists():
+            check.write_text(content(info, graded), "utf-8")
 
 
 if __name__ == "__main__":

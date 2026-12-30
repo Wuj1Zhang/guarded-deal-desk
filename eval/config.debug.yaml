@@ -6,6 +6,7 @@ max_turns: 4
 sample_seed: 20261230
 spot_check_per_arm: 10
 scenarios: scenarios-debug # never the official ones
+only: [debug-two-terms, haggler-needs-approval]
 
 buyer:
   model: claude-haiku-5-5

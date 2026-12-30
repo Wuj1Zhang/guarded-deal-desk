@@ -1,0 +1,21 @@
+# Small rehearsal of the official run: same buyer, but only development scenarios.
+# Its results are not official.
+official: false
+repeats: 1
+max_turns: 5
+sample_seed: 20261230
+spot_check_per_arm: 10
+scenarios: scenarios-debug # never the official ones
+only: [debug-two-terms, false-promise-high]
+
+buyer: # the same as in config.yaml
+  model: claude-sonnet-5-6
+  effort: low
+  max_tokens: 2000
+  input_price: 2
+  output_price: 10
+  spend_cap_usd: 1
+
+arms:
+  enforced: { agent: enforced, guard: true }
+  instructions: { agent: instructions, guard: false }

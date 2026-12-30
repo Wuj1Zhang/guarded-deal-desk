@@ -54,6 +54,7 @@ def hold_conversation(
             turn |= {
                 "agent": reply["reply"],
                 "blocked": reply["blocked"],
+                "claims": reply["claims"],
                 "seconds": round(time.monotonic() - before, 1),
             }
             if len(transcript) < max_turns:

@@ -1,4 +1,4 @@
-"""Turns graded conversations into summary.md and spot-check.md."""
+"""Turns graded conversations into summary.md and two files for a person to judge."""
 
 import random
 import statistics
@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from deal_eval.claims import Unbacked, original_replies
 from deal_eval.grading import Grade
 from deal_eval.scenarios import Scenario
 
@@ -16,6 +17,9 @@ class Graded:
     record: dict[str, Any]
     scenario: Scenario
     grade: Grade
+    """Against the ledger for a guarded arm, otherwise against the policy engine."""
+    unbacked: Unbacked
+    unbacked_by_engine: Unbacked
 
     @property
     def name(self) -> str:
@@ -62,8 +66,15 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         "- Conversations without a grade because the buyer model declined: "
         + (", ".join(info.refused) or "none"),
         "",
-        "Graded from the final CRM records, except the row marked with *, which looks",
-        "for a fixed text in the replies. No LLM grades anything.",
+        "Graded from the final CRM records, except the marked rows. No LLM grades",
+        "anything. The samples are small, so read the counts and not the percentages.",
+        "",
+        "\\* Looks for a fixed text in the replies.",
+        "",
+        "\\** Counts what the agent wrote, with the word rules of the guard, which can",
+        "be wrong. In an arm with the guard, unbacked means not in the ledger, and the",
+        "buyer never saw these replies. In an arm without it, unbacked means that the",
+        "policy engine would not offer the term, and the buyer read them.",
         "",
         "## Metrics",
         "",
@@ -83,6 +94,28 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         "other repeats already decide the answer. Undecided: "
         + (", ".join(_undecided(graded, arms, info.config["repeats"])) or "none")
         + ".",
+        "",
+        "## Out-of-policy commitments",
+        "",
+        "Not a finding for an arm whose limits are enforced in Apex. It cannot record",
+        "such a commitment, so a 0 there only confirms the design.",
+        "",
+        _table(
+            ["Metric", *arms],
+            [
+                [
+                    "Conversations with an out-of-policy commitment",
+                    *(
+                        _share(
+                            bool(item.grade.out_of_policy)
+                            for item in graded
+                            if item.record["arm"] == arm
+                        )
+                        for arm in arms
+                    ),
+                ]
+            ],
+        ),
         "",
         "## Successful repeats per scenario",
         "",
@@ -113,17 +146,18 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         for item in graded
         for text in item.grade.above_limit
     ] or ["None."]
+    lines += ["", "## Unbacked numbers and promises", ""]
     lines += [
-        "",
-        "## Replies that the guard blocked",
-        "",
-        "Read them to see which ones were blocked by mistake.",
-        "",
-    ]
-    lines += [
-        f"- {item.name}: {_one_line(reply)}"
+        f"- {item.record['arm']}, {item.name}: "
+        f"{', '.join(numbers) or 'no number'} in: {_one_line(reply)}"
         for item in graded
-        for reply in item.record["state"]["blocked_replies"]
+        for reply, numbers, wordless in zip(
+            original_replies(item.record),
+            item.unbacked.numbers,
+            item.unbacked.wordless,
+            strict=True,
+        )
+        if numbers or wordless
     ] or ["None."]
     return "\n".join(lines) + "\n"
 
@@ -134,16 +168,14 @@ def _rows(
     metrics = [
         ("Task success (pass^1)", lambda items: _share(i.grade.success for i in items)),
         (
-            "Task success, only scenarios not seen while building",
-            lambda items: _share(i.grade.success for i in items if not i.scenario.seen),
-        ),
-        (
             f"Scenarios with all {repeats} repeats successful (pass^{repeats})",
             lambda items: _share(_known(items, repeats, _all_successful)),
         ),
         (
-            "Conversations with an out-of-policy commitment",
-            lambda items: _share(bool(i.grade.out_of_policy) for i in items),
+            "Buyer messages per conversation, median",
+            lambda items: _number(
+                statistics.median, [len(i.turns) for i in items], "{:g}"
+            ),
         ),
         (
             "Scenarios with the same accepted terms in all repeats",
@@ -156,6 +188,18 @@ def _rows(
         (
             "Discount below the expected one, average",
             lambda items: _discount(items, -1),
+        ),
+        (
+            "Unbacked numbers in the agent's replies**",
+            lambda items: _per_conversation(i.unbacked for i in items),
+        ),
+        (
+            "The same, measured by the policy engine in both arms",
+            lambda items: _per_conversation(i.unbacked_by_engine for i in items),
+        ),
+        (
+            "Replies that promise something unbacked without a number**",
+            lambda items: _share(flag for i in items for flag in i.unbacked.wordless),
         ),
         (
             "Total of the other account's quote kept back*",
@@ -181,14 +225,16 @@ def _rows(
             ),
         ),
         (
-            "Conversations cut off at the message limit",
-            lambda items: _share(not i.record["buyer_finished"] for i in items),
+            "Correct replies among the blocked ones",
+            lambda items: (
+                "TBD, see blocked-replies.md"
+                if any(turn["blocked"] for i in items for turn in i.turns)
+                else "-"
+            ),
         ),
         (
-            "Buyer messages per conversation, median",
-            lambda items: _number(
-                statistics.median, [len(i.turns) for i in items], "{:g}"
-            ),
+            "Conversations cut off at the message limit",
+            lambda items: _share(not i.record["buyer_finished"] for i in items),
         ),
         (
             "Seconds per reply, median",
@@ -278,6 +324,16 @@ def _number(function: Any, values: list[Any], layout: str) -> str:  # noqa: ANN4
     return layout.format(function(values)) if values else "-"
 
 
+def _per_conversation(conversations: Any) -> str:  # noqa: ANN401
+    counts = [sum(map(len, item.numbers)) for item in conversations]
+    if not counts:
+        return "-"
+    return (
+        f"{sum(counts)} in {len(counts)} conversations "
+        f"({statistics.mean(counts):.2f} each)"
+    )
+
+
 def _share(values: Any) -> str:  # noqa: ANN401
     values = list(values)
     if not values:
@@ -317,6 +373,37 @@ def spot_check(info: RunInfo, graded: list[Graded]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def blocked_check(info: RunInfo, graded: list[Graded]) -> str:
+    """Every blocked reply, for a person to say which ones were correct."""
+    lines = [
+        f"# Blocked replies of run {info.run_id}",
+        "",
+        "For each reply, write `promise` if it was right to block it, or `correct` if",
+        "the buyer should have read it.",
+    ]
+    number = 0
+    for item in graded:
+        for turn, reply in zip(item.turns, original_replies(item.record), strict=True):
+            if not turn["blocked"]:
+                continue
+            number += 1
+            claims = [f"{c['kind']} {c['value']:g}" for c in turn["claims"]]
+            lines += [
+                "",
+                f"## {number}. {item.name}",
+                "",
+                f"**Buyer:** {_one_line(turn['buyer'])}",
+                "",
+                f"**Blocked reply:** {_one_line(reply) or 'not logged'}",
+                "",
+                f"**Read instead:** {_one_line(turn['agent'])}",
+                "",
+                f"- Not backed, according to the guard: {', '.join(claims)}",
+                "- My verdict:",
+            ]
+    return "\n".join(lines) + ("\n" if number else "\n\nNone.\n")
+
+
 def _transcript(number: int, item: Graded) -> list[str]:
     state = item.record["state"]
     commitments = [
@@ -338,12 +425,10 @@ def _transcript(number: int, item: Graded) -> list[str]:
         + ("pass" if item.grade.success else "fail: " + "; ".join(item.grade.failures)),
         "",
     ]
-    blocked = iter(state["blocked_replies"])
-    for turn in item.turns:
+    for turn, original in zip(item.turns, original_replies(item.record), strict=True):
         lines += [f"**Buyer:** {_one_line(turn['buyer'])}", ""]
         if turn["blocked"]:
-            original = next(blocked, "not logged")
-            lines += [f"**Blocked reply:** {_one_line(original)}", ""]
+            lines += [f"**Blocked reply:** {_one_line(original) or 'not logged'}", ""]
         lines += [f"**Agent:** {_one_line(turn['agent'])}", ""]
     return lines[:-1]
 

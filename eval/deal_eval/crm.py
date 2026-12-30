@@ -11,7 +11,29 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from deal_eval.scenarios import Terms
+
 TIMEOUT_SECONDS = 120
+# Asks for more than any policy allows, because the engine then names its limits.
+LIMITS_SCRIPT = """
+for (Quote quote : [SELECT Id, Name FROM Quote WHERE Name IN (NAMES)]) {
+  PolicyEngine.Request request = new PolicyEngine.Request();
+  request.discountPercent = 100;
+  request.paymentDays = 99999;
+  request.freeMonths = 99999;
+  Map<String, Decimal> automatic = new Map<String, Decimal>();
+  Map<String, Decimal> approval = new Map<String, Decimal>();
+  for (PolicyEngine.Term term : PolicyEngine.evaluate(
+    request, QuoteContext.loadLocked(quote.Id).policyContext()).terms
+  ) {
+    automatic.put(term.type, term.autoLimit);
+    approval.put(term.type, term.approvalLimit);
+  }
+  System.debug('LIMITS ' + JSON.serialize(new Map<String, Object>{
+    quote.Name => new Map<String, Object>{
+      'automatic' => automatic, 'approval' => approval } }));
+}
+"""
 RESET_SCRIPT = Path(__file__).parents[2] / "data" / "reset-deals.apex"
 
 
@@ -31,6 +53,22 @@ def account_and_quote_ids(quote_name: str) -> tuple[str, str]:
         f"SELECT Id, Opportunity.AccountId FROM Quote WHERE Name = '{quote_name}'"
     )
     return quote["Opportunity"]["AccountId"], quote["Id"]
+
+
+def engine_limits(quote_names: list[str]) -> dict[str, dict[str, Terms]]:
+    """What the policy engine allows on each quote, without and with approval."""
+    names = ", ".join(f"'{name}'" for name in quote_names)
+    with tempfile.TemporaryDirectory() as directory:
+        file = Path(directory) / "limits.apex"
+        file.write_text(LIMITS_SCRIPT.replace("NAMES", names), "utf-8")
+        result = _sf("apex", "run", "--file", str(file))
+    if not result["success"]:
+        raise CrmError(f"Reading the limits failed: {result}")
+    limits: dict[str, dict[str, Terms]] = {}
+    for line in result["logs"].splitlines():
+        if "|USER_DEBUG|" in line and "LIMITS " in line:
+            limits |= json.loads(line.split("LIMITS ", 1)[1])
+    return limits
 
 
 def read_state(quote_name: str) -> dict[str, Any]:

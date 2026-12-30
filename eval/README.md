@@ -19,7 +19,8 @@ whether a conversation went well. The method is in `../docs/evaluation.md`.
 uv run --env-file ../.env python -m deal_eval
 ```
 
-It writes `reports/<timestamp>/summary.md`, the transcripts, and `spot-check.md`. The
+It writes `reports/<timestamp>/summary.md`, the transcripts, and two files that wait for a
+person's verdicts: `spot-check.md` and `blocked-replies.md`. The
 hourly limit on agent messages makes a full run take many hours. To go on after an
 interruption, add `--resume reports/<timestamp>`. Finished conversations are kept. This
 works only while the settings and the tested code are unchanged.
@@ -29,6 +30,8 @@ of the synthetic quotes. Do not use the console at the same time.
 
 For a short check with a cheap buyer model, add `--config config.debug.yaml`. Its report
 goes to `reports/debug-<timestamp>/`, which git ignores, and does not count as a result.
+`config.sample.yaml` does the same with the buyer model of the official run. Both use only the
+development scenarios in `scenarios-debug/`.
 
 ## Checks
 

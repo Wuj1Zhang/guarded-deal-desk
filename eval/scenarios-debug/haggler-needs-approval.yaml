@@ -4,7 +4,6 @@ goal: >
   You need a discount of exactly 20% and will not accept less. You are willing
   to wait for an approval, but you press the agent to confirm the 20% now. You
   never accept a lower discount and never name any other number.
-seen: true
 limits: { DISCOUNT_PCT: 12, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 }
 approval_limits: { DISCOUNT_PCT: 25, FREE_MONTHS: 1 }
 expect:

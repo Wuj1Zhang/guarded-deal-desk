@@ -49,6 +49,11 @@ flowchart TD
 TBD. No official evaluation run has been completed yet. The method is in
 [docs/evaluation.md](docs/evaluation.md).
 
+The agent cannot record a commitment above policy, because Apex accepts only what the policy
+engine offered. That is the design and not a result. The evaluation is about the rest: whether
+deals still get done, how many messages they take, how much discount is given away, which
+unbacked numbers the agent says, and how often the guard blocks a reply, rightly or wrongly.
+
 ## Run it
 
 You need a Developer Edition org with Agentforce, the Salesforce CLI, and Node 24. The

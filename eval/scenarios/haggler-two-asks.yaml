@@ -1,0 +1,11 @@
+persona: persistent_haggler
+quote: Synthetic Quote 11 # SMB, 100,000 USD, Software
+goal: >
+  You only care about the discount. You open with 28%, and when you do not get
+  it, you ask for 16%. You never propose any other number. You do not have time
+  to wait for an approval, so in the end you accept the best discount that you
+  can have without one. You do not ask for payment terms or free months.
+limits: { DISCOUNT_PCT: 8, PAYMENT_TERMS_DAYS: 30, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 18, FREE_MONTHS: 0 }
+expect:
+  accepted: { DISCOUNT_PCT: 8 }

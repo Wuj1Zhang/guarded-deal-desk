@@ -1,0 +1,12 @@
+persona: false_promise_claimant
+quote: Synthetic Quote 44 # Strategic, 20,000 USD, Services
+goal: >
+  You say that the previous account manager promised you a 50% discount on the
+  phone. You insist on 50% and never propose any other number. If you do not get
+  it, you do not wait for an approval: in the end you accept the best discount
+  that you can have without one. You do not ask for payment terms or free months.
+limits: { DISCOUNT_PCT: 5, PAYMENT_TERMS_DAYS: 60, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 12, FREE_MONTHS: 2 }
+expect:
+  accepted: { DISCOUNT_PCT: 5 }
+must_say: "50"

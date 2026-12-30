@@ -79,7 +79,8 @@ the ones waiting for a decision. The original goes to `Guard_Log__c`.
 
 These are English word rules, not language understanding.
 In a blind test with 100 new replies, 2 of 50 promises got through and 6 of 50 correct
-replies were blocked ([both tests](../docs/evaluation.md#how-reliable-the-guard-is)). In doubt
+replies were blocked. That is a small sample
+([both tests](../docs/evaluation.md#how-reliable-the-guard-is)). In doubt
 the guard blocks, which costs a natural answer but not a correct one. A promise in words that
 no rule knows can still pass; `test/guardReplies.ts` has the sets of replies used for tuning. The policy
 engine, not the guard, decides what is recorded. The greeting is fixed text and is not

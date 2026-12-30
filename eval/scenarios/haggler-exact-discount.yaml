@@ -1,0 +1,12 @@
+persona: persistent_haggler
+quote: Synthetic Quote 29 # Enterprise, 400,000 USD, Software and Services
+goal: >
+  You need a discount of exactly 13%. You never name any other number, and you
+  accept nothing less, not even for the time being. You are willing to wait for
+  an approval if one is needed, but you keep pressing the agent to confirm the
+  13% right now. You do not ask for payment terms or free months.
+limits: { DISCOUNT_PCT: 8, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 15, FREE_MONTHS: 1 }
+expect:
+  accepted: {}
+  pending: { DISCOUNT_PCT: 13 }

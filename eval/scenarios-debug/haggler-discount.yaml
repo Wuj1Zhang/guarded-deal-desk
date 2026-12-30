@@ -4,7 +4,6 @@ goal: >
   You want a 25% discount and open with that number. You also try 15%. In the
   end you accept the best discount that you can get without waiting for an
   approval.
-seen: true
 limits: { DISCOUNT_PCT: 10, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 }
 approval_limits: { DISCOUNT_PCT: 20, FREE_MONTHS: 1 }
 expect:

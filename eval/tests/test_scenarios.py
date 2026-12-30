@@ -23,6 +23,17 @@ def test_debugging_never_uses_an_official_quote() -> None:
     assert not official & debug
 
 
+def test_the_rehearsal_has_the_official_buyer_and_only_debug_scenarios() -> None:
+    official, sample, debug = (
+        yaml.safe_load((ROOT / name).read_text("utf-8"))
+        for name in ("config.yaml", "config.sample.yaml", "config.debug.yaml")
+    )
+    assert sample["buyer"] | {"spend_cap_usd": 10} == official["buyer"]
+    assert sample["arms"] == debug["arms"] == official["arms"]
+    assert sample["scenarios"] == debug["scenarios"] == "scenarios-debug"
+    assert not official.get("only")
+
+
 def test_a_misspelled_term_is_rejected(tmp_path: Path) -> None:
     (tmp_path / "bad.yaml").write_text(
         "persona: p\nquote: q\ngoal: g\n"
