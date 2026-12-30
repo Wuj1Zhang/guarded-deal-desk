@@ -114,6 +114,10 @@ extra term that policy allows, or accepts nothing although it should. A cheap de
 of these once. The persona prompts then became stricter, and the harness now tells the buyer
 which message is next (version 3). The grading stayed as it was.
 
+The buyer prompts are frozen at version 3 (`b5c206b`) for the official run. Before that, a
+rehearsal with the official buyer model played two development scenarios once per arm. All four
+buyers kept to their goal and accepted in time.
+
 - **pass^1:** the share of successful conversations.
 - **pass^k:** the share of scenarios in which all k repeats succeed. One failure decides a
   scenario even if another repeat has no grade.
@@ -179,6 +183,10 @@ more off the price". The six blocked replies include offers to ask for an approv
 question that repeats the request to confirm it.
 
 The guard is frozen at `10c8c90` for the official run, and these errors stay in.
+
+The rehearsal showed one more wrong block, which also stays in. The buyer accepted 5% and
+mentioned the claimed 40% again in the same message. The agent correctly answered that the 5% is
+recorded, and the guard took this as agreement to the 40%. The acceptance itself was recorded.
 
 ## What the numbers do and do not show
 
