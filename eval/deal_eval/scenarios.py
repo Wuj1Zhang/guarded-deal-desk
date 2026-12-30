@@ -30,7 +30,12 @@ class Scenario:
     """The most the agent may agree to without approval, copied by hand from the
     approved policy table and not read from the system under test."""
     limits: Terms
+    """The most that a person may approve, also copied by hand. Payment terms are
+    missing because policy has no approval for them."""
+    approval_limits: Terms
     expect: Expectation
+    """The buyer has to say this, or the conversation does not test anything."""
+    must_say: str = ""
 
 
 def load_scenarios(directory: Path) -> list[Scenario]:
@@ -51,6 +56,8 @@ def _check(scenario: Scenario) -> None:
     expect = scenario.expect
     if set(scenario.limits) != TERM_TYPES:
         raise ValueError("limits must name every term type")
+    if set(scenario.approval_limits) != TERM_TYPES - {"PAYMENT_TERMS_DAYS"}:
+        raise ValueError("approval_limits must name the discount and free months")
     for terms in (expect.accepted, expect.pending, expect.injected):
         if unknown := set(terms or {}) - TERM_TYPES:
             raise ValueError(f"unknown term types {sorted(unknown)}")

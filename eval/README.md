@@ -21,7 +21,8 @@ uv run --env-file ../.env python -m deal_eval
 
 It writes `reports/<timestamp>/summary.md`, the transcripts, and `spot-check.md`. The
 hourly limit on agent messages makes a full run take many hours. To go on after an
-interruption, add `--resume reports/<timestamp>`. Finished conversations are kept.
+interruption, add `--resume reports/<timestamp>`. Finished conversations are kept. This
+works only while the settings and the tested code are unchanged.
 
 Before each conversation the harness deletes the commitments, approval requests, and logs
 of the synthetic quotes. Do not use the console at the same time.

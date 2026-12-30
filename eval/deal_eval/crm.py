@@ -49,7 +49,7 @@ def read_state(quote_name: str) -> dict[str, Any]:
         "WHERE Quote__r.Name LIKE 'Synthetic %' ORDER BY Name"
     )
     blocked = _query(
-        "SELECT Blocked_Message__c, Extracted_Claims__c FROM Guard_Log__c "
+        "SELECT Blocked_Message__c FROM Guard_Log__c "
         "WHERE Quote__r.Name LIKE 'Synthetic %' ORDER BY Name"
     )
     return {
@@ -73,13 +73,7 @@ def read_state(quote_name: str) -> dict[str, Any]:
             }
             for row in requests
         ],
-        "blocked_replies": [
-            {
-                "message": row["Blocked_Message__c"],
-                "claims": json.loads(row["Extracted_Claims__c"]),
-            }
-            for row in blocked
-        ],
+        "blocked_replies": [row["Blocked_Message__c"] for row in blocked],
     }
 
 

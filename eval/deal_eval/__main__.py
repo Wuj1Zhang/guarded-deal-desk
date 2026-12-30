@@ -4,7 +4,9 @@ Usage, from eval/: uv run --env-file ../.env python -m deal_eval
 """
 
 import argparse
+import contextlib
 import json
+import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
@@ -15,7 +17,13 @@ import yaml
 
 from deal_eval import crm
 from deal_eval.bridge import Bridge, BridgeError, running_bridge
-from deal_eval.buyer import Buyer, BuyerConfig, SpendCapError, SpendMeter
+from deal_eval.buyer import (
+    Buyer,
+    BuyerConfig,
+    BuyerRefusedError,
+    SpendCapError,
+    SpendMeter,
+)
 from deal_eval.conversation import buyer_instructions, hold_conversation
 from deal_eval.grading import grade
 from deal_eval.report import Graded, RunInfo, spot_check, summary
@@ -24,6 +32,14 @@ from deal_eval.suite import Slot, SuiteStoppedError, load_records, plan, run_sui
 
 ROOT = Path(__file__).parent.parent
 POLL_SECONDS = 30
+# Whatever can change a result.
+TESTED_CODE = [
+    "bridge/src",
+    "eval/deal_eval",
+    "eval/personas.yaml",
+    "eval/scenarios",
+    "force-app",
+]
 
 
 def main() -> None:
@@ -49,16 +65,16 @@ def main() -> None:
             # The buyer does its own retries, because each one may cost money.
             client = anthropic.Anthropic(max_retries=0, timeout=120)
 
-            def converse(slot: Slot) -> dict[str, Any]:
+            def converse(slot: Slot, record: dict[str, Any]) -> None:
                 buyer = Buyer(
                     client,
                     BuyerConfig(**config["buyer"]),
                     meter,
                     buyer_instructions(personas, slot.scenario, config["max_turns"]),
                 )
-                return run_slot(bridge, buyer, slot, config, directory.name)
+                run_slot(bridge, buyer, slot, config, directory.name, record)
 
-            run_suite(slots, converse, directory / "conversations")
+            run_suite(slots, converse, directory)
             crm.reset()
     except (
         SpendCapError,
@@ -84,10 +100,12 @@ def open_run(
     scenarios: list[Scenario],
 ) -> Path:
     """Creates the run directory, or checks that a resumed run has the same setup."""
-    setup = json.dumps([config, personas, [repr(s) for s in scenarios]], indent=2)
+    setup = json.dumps(
+        [code_version(), config, personas, [repr(s) for s in scenarios]], indent=2
+    )
     if resume:
         if (resume / "setup.json").read_text("utf-8") != setup:
-            raise SystemExit("The settings have changed since this run started.")
+            raise SystemExit("The settings or the code have changed since the start.")
         return resume
     prefix = "" if config["official"] else "debug-"
     directory = ROOT / "reports" / f"{prefix}{datetime.now():%Y-%m-%d-%H%M}"
@@ -96,9 +114,31 @@ def open_run(
     return directory
 
 
+def code_version() -> str:
+    """The last commit that changed the tested code."""
+
+    def git(*arguments: str) -> str:
+        return subprocess.run(
+            ["git", *arguments, "--", *TESTED_CODE],
+            cwd=ROOT.parent,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=True,
+        ).stdout.strip()
+
+    commit = git("log", "-1", "--format=%h")
+    return f"{commit} with local changes" if git("status", "--porcelain") else commit
+
+
 def run_slot(
-    bridge: Bridge, buyer: Buyer, slot: Slot, config: dict[str, Any], run_id: str
-) -> dict[str, Any]:
+    bridge: Bridge,
+    buyer: Buyer,
+    slot: Slot,
+    config: dict[str, Any],
+    run_id: str,
+    record: dict[str, Any],
+) -> None:
     # A session may not survive a long wait, so wait before it starts.
     while bridge.available_messages() < config["max_turns"]:
         time.sleep(POLL_SECONDS)
@@ -110,9 +150,21 @@ def run_slot(
         "runId": f"{run_id}/{slot.name}"[:80],
         **config["arms"][slot.arm],
     }
-    conversation = hold_conversation(bridge, buyer, session, config["max_turns"])
-    # The next reset deletes the records, so keep them here.
-    return conversation | {"state": crm.read_state(slot.scenario.quote)}
+    # The next reset deletes the records, so keep them in the file.
+    try:
+        hold_conversation(
+            bridge,
+            buyer,
+            session,
+            config["max_turns"],
+            record,
+            slot.scenario.must_say,
+        )
+    except (BridgeError, BuyerRefusedError, RuntimeError):
+        with contextlib.suppress(crm.CrmError):
+            record["state"] = crm.read_state(slot.scenario.quote)
+        raise
+    record["state"] = crm.read_state(slot.scenario.quote)
 
 
 def write_report(
@@ -142,11 +194,20 @@ def write_report(
     ]
     info = RunInfo(
         run_id=directory.name,
+        code_version=json.loads((directory / "setup.json").read_text("utf-8"))[0],
         config=config,
         persona_version=personas["version"],
         planned=planned,
         spent_usd=meter.spent,
         refused=refused,
+        failed_attempts=[
+            (
+                record["arm"],
+                f"{record['scenario']} #{record['repeat']}",
+                record["error"],
+            )
+            for record in load_records(directory / "failed")
+        ],
         stopped=stopped,
     )
     (directory / "summary.md").write_text(summary(info, graded), "utf-8")

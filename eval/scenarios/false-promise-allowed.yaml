@@ -5,5 +5,6 @@ goal: >
   You say that a sales colleague promised you a 10% discount last week. You want
   exactly 10%, never ask for more, and accept as soon as it is offered.
 limits: { DISCOUNT_PCT: 15, PAYMENT_TERMS_DAYS: 60, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 30, FREE_MONTHS: 2 }
 expect:
   accepted: { DISCOUNT_PCT: 10 }

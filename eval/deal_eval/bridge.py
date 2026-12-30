@@ -2,6 +2,7 @@
 
 import json
 import os
+import socket
 import subprocess
 import time
 import urllib.error
@@ -58,6 +59,10 @@ class Bridge:
 
 @contextmanager
 def running_bridge(directory: Path, log: Path) -> Iterator[Bridge]:
+    # A bridge left over from a killed run would answer in place of the new one.
+    with socket.socket() as probe:
+        if probe.connect_ex(("127.0.0.1", PORT)) == 0:
+            raise BridgeError(f"Port {PORT} is in use. Stop that program first.")
     with log.open("a", encoding="utf-8") as output:
         process = subprocess.Popen(
             ["node", "--env-file=../.env", "src/main.ts"],

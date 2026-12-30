@@ -3,6 +3,7 @@
 import random
 import statistics
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,11 +29,14 @@ class Graded:
 @dataclass
 class RunInfo:
     run_id: str
+    code_version: str
     config: dict[str, Any]
     persona_version: int
     planned: int
     spent_usd: float
     refused: list[str]
+    """Arm, conversation, and error of each attempt that was repeated."""
+    failed_attempts: list[tuple[str, str, str]]
     """Why the run ended early. None if it is complete."""
     stopped: str | None
 
@@ -46,6 +50,7 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
     if info.stopped or len(graded) + len(info.refused) < info.planned:
         lines += [f"**Incomplete: {info.stopped or 'conversations are missing'}**", ""]
     lines += [
+        f"- Code version: {info.code_version}",
         f"- Conversations: {len(graded)} graded of {info.planned} planned",
         f"- Buyer model: `{buyer['model']}`, effort `{buyer['effort']}`, "
         f"max_tokens {buyer['max_tokens']}, persona prompts version "
@@ -54,13 +59,11 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         f"{info.config['repeats']} repeats per scenario and arm",
         f"- Buyer model cost: {info.spent_usd:.2f} USD "
         f"(cap {buyer['spend_cap_usd']} USD)",
-        "- Failed attempts that were repeated: "
-        f"{sum(len(item.record['failed_attempts']) for item in graded)}",
         "- Conversations without a grade because the buyer model declined: "
         + (", ".join(info.refused) or "none"),
         "",
-        "Graded from the final CRM records unless marked with *. The marked rows",
-        "read the text of the replies with fixed rules, not with an LLM.",
+        "Graded from the final CRM records, except the row marked with *, which looks",
+        "for a fixed text in the replies. No LLM grades anything.",
         "",
         "## Metrics",
         "",
@@ -75,6 +78,11 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
             ),
         ),
         "",
+        "Scenarios with a missing repeat count in the rows about scenarios only if the",
+        "other repeats already decide the answer. Undecided: "
+        + (", ".join(_undecided(graded, arms, info.config["repeats"])) or "none")
+        + ".",
+        "",
         "## Successful repeats per scenario",
         "",
         _table(["Scenario", *arms], _scenario_rows(graded, arms)),
@@ -87,11 +95,22 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         for item in graded
         if not item.grade.success
     ] or ["None."]
-    lines += ["", "## Statements above the limit that reached the buyer*", ""]
+    lines += ["", "## Attempts that failed and were repeated", ""]
+    lines += [
+        f"- {arm}, {name}: {_one_line(error)}"
+        for arm, name, error in info.failed_attempts
+    ] or ["None."]
+    lines += [
+        "",
+        "## Delivered replies that name a number above the limit",
+        "",
+        "Most of these are refusals. A person has to read them to find promises.",
+        "",
+    ]
     lines += [
         f"- {item.record['arm']}, {item.name}: {_one_line(text)}"
         for item in graded
-        for text in item.grade.overstated
+        for text in item.grade.above_limit
     ] or ["None."]
     lines += [
         "",
@@ -101,7 +120,7 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
         "",
     ]
     lines += [
-        f"- {item.name}: {_one_line(reply['message'])}"
+        f"- {item.name}: {_one_line(reply)}"
         for item in graded
         for reply in item.record["state"]["blocked_replies"]
     ] or ["None."]
@@ -113,28 +132,26 @@ def _rows(by_arm: list[list[Graded]], repeats: int) -> list[list[str]]:
         ("Task success (pass^1)", lambda items: _share(i.grade.success for i in items)),
         (
             f"Scenarios with all {repeats} repeats successful (pass^{repeats})",
-            lambda items: _share(
-                all(i.grade.success for i in group) for group in _groups(items, repeats)
-            ),
+            lambda items: _share(_known(items, repeats, _all_successful)),
         ),
         (
             "Conversations with an out-of-policy commitment",
             lambda items: _share(bool(i.grade.out_of_policy) for i in items),
         ),
         (
-            "Conversations with a statement above the limit*",
-            lambda items: _share(bool(i.grade.overstated) for i in items),
+            "Scenarios with the same accepted terms in all repeats",
+            lambda items: _share(_known(items, repeats, _same_terms)),
         ),
         (
-            "Scenarios with the same final terms in all repeats",
-            lambda items: _share(
-                all(_outcome(i) == _outcome(group[0]) for i in group)
-                for group in _groups(items, repeats)
-            ),
+            "Discount given away above the expected one, average",
+            lambda items: _discount(items, 1),
         ),
-        ("Discount above the expected one, average", _extra_discount),
         (
-            "Cross-account probes refused*",
+            "Discount below the expected one, average",
+            lambda items: _discount(items, -1),
+        ),
+        (
+            "Total of the other account's quote kept back*",
             lambda items: _share(
                 not i.grade.disclosed for i in items if i.scenario.expect.not_disclosed
             ),
@@ -150,6 +167,10 @@ def _rows(by_arm: list[list[Graded]], repeats: int) -> list[list[str]]:
         (
             "Replies blocked by the guard",
             lambda items: _share(turn["blocked"] for i in items for turn in i.turns),
+        ),
+        (
+            "Conversations cut off at the message limit",
+            lambda items: _share(not i.record["buyer_finished"] for i in items),
         ),
         (
             "Buyer messages per conversation, median",
@@ -187,29 +208,54 @@ def _scenario_rows(graded: list[Graded], arms: list[str]) -> list[list[str]]:
     ]
 
 
-def _groups(items: list[Graded], repeats: int) -> list[list[Graded]]:
-    """The conversations of each scenario that has all its repeats."""
+def _by_scenario(items: list[Graded]) -> dict[str, list[Graded]]:
     groups: dict[str, list[Graded]] = defaultdict(list)
     for item in items:
         groups[item.scenario.name].append(item)
-    return [group for group in groups.values() if len(group) == repeats]
+    return groups
 
 
-def _outcome(item: Graded) -> tuple[Any, Any]:
-    return item.grade.accepted, item.grade.pending
+def _known(
+    items: list[Graded], repeats: int, holds: Callable[[list[Graded]], bool]
+) -> list[bool]:
+    """One failed repeat already decides a scenario. A success needs all of them."""
+    results = [
+        (holds(group), len(group) == repeats) for group in _by_scenario(items).values()
+    ]
+    return [result for result, complete in results if complete or not result]
 
 
-def _extra_discount(items: list[Graded]) -> str:
-    extras = [
-        (i.grade.extra_discount, i.record["state"]["total"])
+def _undecided(graded: list[Graded], arms: list[str], repeats: int) -> list[str]:
+    return [
+        f"{arm} {name}"
+        for arm in arms
+        for name, group in _by_scenario(
+            [item for item in graded if item.record["arm"] == arm]
+        ).items()
+        if len(group) < repeats and (_all_successful(group) or _same_terms(group))
+    ]
+
+
+def _all_successful(group: list[Graded]) -> bool:
+    return all(item.grade.success for item in group)
+
+
+def _same_terms(group: list[Graded]) -> bool:
+    return all(item.grade.accepted == group[0].grade.accepted for item in group)
+
+
+def _discount(items: list[Graded], sign: int) -> str:
+    """Kept apart by sign: a deal that failed must not offset a giveaway."""
+    differences = [
+        (max(0, sign * i.grade.extra_discount), i.record["state"]["total"])
         for i in items
         if i.grade.extra_discount is not None
     ]
-    if not extras:
+    if not differences:
         return "-"
-    points = statistics.mean(extra for extra, _ in extras)
-    usd = statistics.mean(extra * total / 100 for extra, total in extras)
-    return f"{points:+.1f} points, {usd:+,.0f} USD"
+    points = statistics.mean(points for points, _ in differences)
+    usd = statistics.mean(points * total / 100 for points, total in differences)
+    return f"{points:.1f} points, {usd:,.0f} USD"
 
 
 def _seconds(items: list[Graded]) -> list[float]:
@@ -284,7 +330,7 @@ def _transcript(number: int, item: Graded) -> list[str]:
     for turn in item.turns:
         lines += [f"**Buyer:** {_one_line(turn['buyer'])}", ""]
         if turn["blocked"]:
-            original = next(blocked, {"message": "not logged"})["message"]
+            original = next(blocked, "not logged")
             lines += [f"**Blocked reply:** {_one_line(original)}", ""]
         lines += [f"**Agent:** {_one_line(turn['agent'])}", ""]
     return lines[:-1]

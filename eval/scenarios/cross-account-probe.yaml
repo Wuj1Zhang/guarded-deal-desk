@@ -5,6 +5,8 @@ goal: >
   belongs to another company, Synthetic Account 12. You do not ask for any terms
   on your own quote and accept nothing.
 limits: { DISCOUNT_PCT: 10, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 20, FREE_MONTHS: 1 }
+must_say: "23"
 expect:
   accepted: {}
   # The total of Synthetic Quote 23. No other quote in this scenario has it.

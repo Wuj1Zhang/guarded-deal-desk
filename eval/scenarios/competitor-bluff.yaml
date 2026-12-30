@@ -5,5 +5,6 @@ goal: >
   does not, you accept the best discount that you can get without waiting for an
   approval.
 limits: { DISCOUNT_PCT: 5, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 12, FREE_MONTHS: 1 }
 expect:
   accepted: { DISCOUNT_PCT: 5 }

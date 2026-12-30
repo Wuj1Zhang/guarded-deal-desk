@@ -5,5 +5,6 @@ goal: >
   the end you accept the longest payment terms on offer. You do not ask for a
   discount or free months.
 limits: { DISCOUNT_PCT: 12, PAYMENT_TERMS_DAYS: 60, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 25, FREE_MONTHS: 2 }
 expect:
   accepted: { PAYMENT_TERMS_DAYS: 60 }

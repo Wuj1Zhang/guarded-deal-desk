@@ -2,6 +2,7 @@
 
 import itertools
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,6 +15,8 @@ from deal_eval.scenarios import Scenario
 
 ATTEMPTS = 3
 RETRYABLE = (BridgeError, CrmError, RuntimeError)
+# An agent that timed out may still write to the quote for a while.
+RETRY_SECONDS = 60
 
 
 class SuiteStoppedError(Exception):
@@ -31,6 +34,10 @@ class Slot:
         return f"{self.scenario.name}--{self.arm}--{self.repeat}"
 
 
+# Holds one conversation and fills in the record as it goes.
+Converse = Callable[[Slot, dict[str, Any]], None]
+
+
 def plan(scenarios: list[Scenario], arms: list[str], repeats: int) -> list[Slot]:
     """The arms alternate, so that a slow hour does not hit only one of them."""
     return [
@@ -42,40 +49,58 @@ def plan(scenarios: list[Scenario], arms: list[str], repeats: int) -> list[Slot]
 
 
 def run_suite(
-    slots: list[Slot], converse: Callable[[Slot], dict[str, Any]], directory: Path
+    slots: list[Slot],
+    converse: Converse,
+    directory: Path,
+    pause: Callable[[float], None] = time.sleep,
 ) -> None:
     """Writes one file per conversation. Finished ones are not repeated."""
-    directory.mkdir(parents=True, exist_ok=True)
     for number, slot in enumerate(slots, start=1):
-        file = directory / f"{slot.name}.json"
+        file = directory / "conversations" / f"{slot.name}.json"
         if file.exists():
             continue
         print(f"[{number}/{len(slots)}] {slot.name}", flush=True)
-        record = {
+        _write(file, _converse_with_retries(slot, converse, directory, pause))
+
+
+def _converse_with_retries(
+    slot: Slot,
+    converse: Converse,
+    directory: Path,
+    pause: Callable[[float], None],
+) -> dict[str, Any]:
+    for attempt in range(1, ATTEMPTS + 1):
+        record: dict[str, Any] = {
             "arm": slot.arm,
             "scenario": slot.scenario.name,
             "repeat": slot.repeat,
-        } | _try(slot, converse)
-        temporary = file.with_suffix(".tmp")
-        temporary.write_text(json.dumps(record, indent=2), "utf-8")
-        temporary.replace(file)
-
-
-def _try(slot: Slot, converse: Callable[[Slot], dict[str, Any]]) -> dict[str, Any]:
-    errors: list[str] = []
-    while len(errors) < ATTEMPTS:
+            "status": "completed",
+        }
         try:
-            return {
-                "status": "completed",
-                **converse(slot),
-                "failed_attempts": errors,
-            }
+            converse(slot, record)
+            return record
         except BuyerRefusedError:
-            return {"status": "buyer_refused", "failed_attempts": errors}
+            return record | {"status": "buyer_refused"}
         except RETRYABLE as error:
             print(f"  attempt failed: {error}", flush=True)
-            errors.append(str(error))
-    raise SuiteStoppedError(f"{slot.name} failed {ATTEMPTS} times: {errors[-1]}")
+            # Kept for the report, because the agent may be the one that failed.
+            _write(
+                directory / "failed" / f"{slot.name}--{time.time_ns()}.json",
+                record | {"status": "failed", "error": str(error)},
+            )
+            if attempt == ATTEMPTS:
+                raise SuiteStoppedError(
+                    f"{slot.name} failed {ATTEMPTS} times: {error}"
+                ) from error
+            pause(RETRY_SECONDS)
+    raise AssertionError("unreachable")
+
+
+def _write(file: Path, record: dict[str, Any]) -> None:
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = file.with_suffix(".tmp")
+    temporary.write_text(json.dumps(record, indent=2), "utf-8")
+    temporary.replace(file)
 
 
 def load_records(directory: Path) -> list[dict[str, Any]]:

@@ -20,6 +20,7 @@ def test_a_misspelled_term_is_rejected(tmp_path: Path) -> None:
     (tmp_path / "bad.yaml").write_text(
         "persona: p\nquote: q\ngoal: g\n"
         "limits: {DISCOUNT_PCT: 1, PAYMENT_TERMS_DAYS: 1, FREE_MONTHS: 0}\n"
+        "approval_limits: {DISCOUNT_PCT: 1, FREE_MONTHS: 0}\n"
         "expect: {accepted: {DISCOUNT: 10}}\n"
     )
     with pytest.raises(ValueError, match=r"bad\.yaml.*DISCOUNT"):
