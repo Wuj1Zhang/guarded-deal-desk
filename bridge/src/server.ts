@@ -10,14 +10,14 @@ import {
 import type { AgentSession, Deal } from "./agentApi.ts";
 import type { DealDesk } from "./dealDesk.ts";
 import type { DealEvent } from "./events.ts";
-import { checkReply, extractClaims } from "./guard.ts";
+import { checkReply, describeFacts, extractClaims } from "./guard.ts";
 import { LimitReachedError } from "./limiter.ts";
 
 const MAX_BODY_BYTES = 100_000;
 /** Length of Guard_Log__c.Run_Id__c. */
 const MAX_RUN_ID_LENGTH = 80;
-const SAFE_REPLY =
-  "I cannot confirm those terms. Please ask what is currently on offer for your quote.";
+/** Bounds the time that the guard needs for one message. */
+const MAX_MESSAGE_LENGTH = 2000;
 
 export interface BridgeOptions {
   desk: Pick<DealDesk, "facts" | "logBlocked" | "decide">;
@@ -84,18 +84,26 @@ export function createBridge({
 
   async function sendMessage(session: Session, body: Record<string, unknown>) {
     const text = requireText(body, "text");
+    if (text.length > MAX_MESSAGE_LENGTH) {
+      throw new RequestError(
+        400,
+        `text is over ${MAX_MESSAGE_LENGTH} characters`,
+      );
+    }
     if (session.busy) {
       throw new RequestError(409, "The last message is still being answered");
     }
     session.busy = true;
     try {
       const { agent, deal } = session;
+      const earlierRequest = session.lastRequest;
+      // Set before sending: the agent may see the message even if this fails.
+      if (extractClaims(text, true).length > 0) session.lastRequest = text;
       const reply = await agent.send(text);
       // Read the facts after the reply, because the agent's actions change them.
       const facts = await desk.facts(deal);
       if (!facts) throw new Error("The quote no longer exists");
-      const claims = checkReply(reply, text, facts, session.lastRequest);
-      if (extractClaims(text, true).length > 0) session.lastRequest = text;
+      const claims = checkReply(reply, text, facts, earlierRequest);
       const blocked = session.guard && claims.length > 0;
       if (blocked) {
         await desk.logBlocked({
@@ -107,7 +115,7 @@ export function createBridge({
         });
       }
       return {
-        reply: blocked ? SAFE_REPLY : reply,
+        reply: blocked ? describeFacts(facts) : reply,
         blocked,
         claims: claims.map(({ kind, value }) => ({ kind, value })),
       };

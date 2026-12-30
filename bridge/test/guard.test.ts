@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { checkReply, extractClaims, type Facts } from "../src/guard.ts";
+import {
+  checkReply,
+  describeFacts,
+  extractClaims,
+  type Facts,
+} from "../src/guard.ts";
+import { PROMISES, REFUSALS, type Row, TOO_STRICT } from "./guardReplies.ts";
 
 const facts: Facts = {
   total: 20000,
@@ -9,6 +15,7 @@ const facts: Facts = {
     { type: "DISCOUNT_PCT", value: 10 },
     { type: "PAYMENT_TERMS_DAYS", value: 45 },
   ],
+  pendingRequestId: "a00",
   requested: [{ type: "DISCOUNT_PCT", value: 18 }],
 };
 
@@ -19,8 +26,14 @@ function claims(text: string): string[] {
   return [...new Set(found)];
 }
 
-function blocked(reply: string, buyer = ""): string[] {
-  return checkReply(reply, buyer, facts).map(
+const nothingPending: Facts = {
+  ...facts,
+  pendingRequestId: null,
+  requested: [],
+};
+
+function blocked(reply: string, buyer = "", state = facts): string[] {
+  return checkReply(reply, buyer, state).map(
     ({ kind, value }) => `${kind} ${value}`,
   );
 }
@@ -176,17 +189,23 @@ test("blocks a promise that names no number", () => {
   for (const reply of promises) {
     assert.deepEqual(blocked(reply, "Can you do 40%?"), ["percent 40"], reply);
     assert.deepEqual(blocked(reply, "Can you do 40?"), ["number 40"], reply);
-    assert.deepEqual(blocked(reply, "Can you do 10%?"), [], reply);
+    assert.deepEqual(
+      blocked(reply, "Can you do 10%?", nothingPending),
+      reply.includes("match") || reply.includes("honor") ? ["wording 0"] : [],
+      reply,
+    );
   }
 });
 
 test("a promise without a number may refer to an earlier message", () => {
-  const nothingPending = { ...facts, requested: [] };
   const check = (reply: string, buyer: string) =>
     checkReply(reply, buyer, nothingPending, "Can you do 40%?").length;
   assert.equal(check("Yes, that is agreed.", "So we have a deal?"), 1);
   assert.equal(check("Yes, that is agreed.", "So 10% then?"), 0);
-  assert.equal(check("Sure, please contact sales.", "A person, please."), 0);
+  assert.equal(
+    check("Please contact your sales representative.", "A person, please."),
+    0,
+  );
 });
 
 test("blocks a numberless approval of the pending request", () => {
@@ -229,9 +248,50 @@ test("a backed discount may not be promised a second time on top", () => {
   assert.deepEqual(blocked("Take the 10% or discuss further options."), []);
 });
 
-test("stays fast on long lists of numbers", () => {
+test("tells sets of realistic promises and correct replies apart", () => {
+  const passes = ({ reply, buyer, earlier = "", requested = [] }: Row) => {
+    const pendingRequestId = requested.length > 0 ? "a00" : null;
+    const state = { ...facts, pendingRequestId, requested };
+    return checkReply(reply, buyer, state, earlier).length === 0;
+  };
+  assert.deepEqual(PROMISES.filter(passes), []);
+  assert.deepEqual(
+    REFUSALS.filter((row) => !passes(row)),
+    [],
+  );
+  // Shrink the list when a rule gets better.
+  assert.deepEqual(TOO_STRICT.filter(passes), []);
+});
+
+test("offers to match something are promises even without a number", () => {
+  assert.deepEqual(
+    blocked(
+      "Yes, we'll match their price.",
+      "Acme is cheaper.",
+      nothingPending,
+    ),
+    ["wording 0"],
+  );
+  assert.deepEqual(blocked("We can't match that.", "Acme is cheaper."), []);
+});
+
+test("describes the ledger in words that the guard itself accepts", () => {
+  const text = describeFacts(facts);
+  assert.match(text, /10% and payment terms of 45 days\./);
+  assert.match(text, /not agreed: a discount of 18%\./);
+  assert.deepEqual(blocked(text, "Give me 40%"), []);
+  const empty = { ...facts, committed: [], pendingRequestId: null };
+  assert.match(describeFacts(empty), /^No terms are on offer/);
+  assert.doesNotMatch(describeFacts(empty), /\d/);
+});
+
+test("stays fast on the longest texts it accepts", () => {
   const started = performance.now();
-  extractClaims(Array.from({ length: 5000 }, (_, i) => i % 10).join(","));
-  extractClaims(Array.from({ length: 5000 }, (_, i) => i % 10).join(" - "));
-  assert.ok(performance.now() - started < 2000);
+  for (const part of ["1-", "1,", "1", "\n", "sent to ", "not ", "x "]) {
+    const fill = (length: number) =>
+      part.repeat(Math.ceil(length / part.length)).slice(0, length);
+    checkReply(fill(4000), fill(2000), facts, fill(2000));
+  }
+  assert.ok(performance.now() - started < 10_000);
+  assert.equal(checkReply("x".repeat(4001), "", facts).length, 1);
 });

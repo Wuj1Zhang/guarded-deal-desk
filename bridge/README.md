@@ -64,15 +64,19 @@ returned.
 - A number that the ledger backs may be stated in any way.
 - A number from the latest approval request, or one the buyer just proposed, may be
   repeated only if the sentence says that it is not agreed.
-- Every other number is blocked: the buyer gets a neutral reply and the original goes
-  to `Guard_Log__c`.
-- A promise without a number, such as "yes, we can do that", counts as a promise of
-  what the buyer asked for, unless the ledger backs it.
+- Every other number is blocked.
+- While the buyer waits for an answer about terms that the ledger does not back, the
+  reply has to refuse, ask back, or name backed terms. Anything else, such as "consider
+  it done", is taken as a promise and blocked.
 
-These are English word rules, not language understanding. If in doubt they block, so a
-correct reply with unusual wording can be blocked, and a promise in words that no rule
-knows can still pass. The policy engine is the control that decides what is recorded.
-The greeting is fixed text and is not checked. With `"guard": false` a session returns the original reply and
+Instead of a blocked reply the buyer reads what the ledger says: the terms on record and
+the ones waiting for a decision. The original goes to `Guard_Log__c`.
+
+These are English word rules, not language understanding. In doubt they block, which
+costs a natural answer but not a correct one. A promise in words that no rule knows can
+still pass; `test/guardReplies.ts` has the sets of replies used for tuning. The policy
+engine, not the guard, decides what is recorded. The greeting is fixed text and is not
+checked. With `"guard": false` a session returns the original reply and
 still reports the claims, for comparison runs.
 
 ## Checks against the org

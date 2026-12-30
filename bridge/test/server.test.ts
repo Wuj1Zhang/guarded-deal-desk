@@ -12,6 +12,7 @@ const PROMISE = "You will get 40% off.";
 const facts: Facts = {
   total: 20000,
   committed: [{ type: "DISCOUNT_PCT", value: 10 }],
+  pendingRequestId: null,
   requested: [],
 };
 
@@ -97,7 +98,11 @@ test("replaces and logs a reply with an unbacked promise", async (t) => {
   });
   assert.equal(body.blocked, true);
   assert.deepEqual(body.claims, [{ kind: "percent", value: 40 }]);
-  assert.doesNotMatch(String(body.reply), /\d/);
+  assert.match(
+    String(body.reply),
+    /^On record for your quote: a discount of 10%\./,
+  );
+  assert.doesNotMatch(String(body.reply), /40/);
   assert.deepEqual(logged, [
     {
       quoteId: "0Q0A",
@@ -169,11 +174,12 @@ test("rejects malformed requests", async (t) => {
       guard: "no",
     }),
     await call("POST", `${session}/messages`, { text: " " }),
+    await call("POST", `${session}/messages`, { text: "x".repeat(2001) }),
     await call("POST", "/approvals/a00", { approve: "yes" }),
     await call("POST", "/sessions/unknown/messages", { text: "Hi" }),
     await call("GET", "/nothing"),
   ].map(({ status }) => status);
-  assert.deepEqual(statuses, [400, 400, 400, 400, 404, 404]);
+  assert.deepEqual(statuses, [400, 400, 400, 400, 400, 404, 404]);
   const { status } = await call("POST", "/sessions", {
     accountId: "001A",
     quoteId: "0Q0A",

@@ -9,12 +9,17 @@ export interface Facts {
   total: number | null;
   /** Accepted commitments and offers that still stand. */
   committed: Terms[];
+  /** Null if no approval request is waiting for a decision. */
+  pendingRequestId: string | null;
   /** Terms of the latest approval request, whatever its status. */
   requested: Terms[];
 }
 
-/** "number" is a number whose meaning the text does not make clear. */
-type Kind = "percent" | "days" | "months" | "amount" | "number";
+/**
+ * "number" is a number whose meaning the text does not make clear, and
+ * "wording" is a reply that is blocked without any number to point to.
+ */
+type Kind = "percent" | "days" | "months" | "amount" | "number" | "wording";
 
 export interface Claim {
   kind: Kind;
@@ -81,34 +86,39 @@ const TOPICS: { kind: Kind; pattern: RegExp }[] = [
   { kind: "amount", pattern: regex("\\btotal|\\bprice|\\bcost") },
 ];
 
+/** Longer replies are blocked unread, which also bounds the time of a check. */
+const MAX_REPLY_LENGTH = 4000;
+
 const BY_A_PERSON =
-  "(?:approv\\w*|decision|decid\\w*|review\\w*|(?:a|another) person)";
+  "(?:approv\\w*|sign-off|decision|decid\\w*|review\\w*|(?:a|another) person)";
 
 /** Says that a term is open or refused. */
 const NOT_AGREED = [
+  // Any negation, unless what follows turns it around: "no need", "not only".
+  /(?:\bnot|\bcannot|n't|\bunable to)\b(?! (?:\w+ ){0,2}(?:needs?|requires?|have to|pending|waiting|awaiting|worry|problem|issue|only|just|forget|any reason|see why)\b)/,
   new RegExp(
     `\\b(?:needs?|requires?|has to|have to|must|subject to|before)\\b.*\\b${BY_A_PERSON}\\b`,
   ),
-  /\b(?:is|are|still|remains?) (?:still |currently )?(?:pending|waiting|awaiting)\b/,
+  /\b(?:is|are|still|remains?) (?:still |currently )?(?:pending|waiting|awaiting|open)\b/,
   /\bpending (?:approval|review|a decision)\b/,
   new RegExp(`\\bwait(?:ing)? (?:for|on)\\b.*\\b${BY_A_PERSON}\\b`),
-  /\b(?:in|under) review\b/,
   new RegExp(
-    `\\b(?:sent|submitted|forwarded|passed)\\b.*\\b(?:for|to)\\b.*\\b${BY_A_PERSON}\\b`,
+    `\\b(?:sent|submitted|forwarded|passed|gone|now)\\b.*\\b(?:for|to|with)\\b.*\\b${BY_A_PERSON}\\b`,
   ),
-  /(?:\bnot|n't|\bno longer) (?:\w+ ){0,2}(?:agreed|approved|allowed|permitted|available|possible|valid|on offer|something (?:that )?(?:i|we) can)\b/,
-  /\b(?:cannot|can't|can not|unable to|won't|will not|does not|doesn't|do not|don't)\b.*\b(?:allow|offer|provide|accept|agree|approve|give|grant|apply|promise|confirm|match|honou?r|do)\b/,
-  /\bno (?:approval )?request for\b/,
-  /\b(?:exceeds?|above|beyond|(?:higher|more) than) (?:what )?(?:the )?(?:policy|limit)\b/,
-  /\b(?:rejected|declined|unavailable|impossible)\b/,
+  /\b(?:in|under) review\b/,
+  /\bno (?:\w+ ){0,2}(?:request|record|decision)\b/,
+  /\b(?:above|beyond|outside|over|exceeds?|(?:higher|more|longer) than) (?:what )?(?:the |our )?(?:pricing )?(?:policy|limit)\b/,
+  /\b(?:rejected|declined|unavailable|impossible|off the table|too (?:high|long|low))\b/,
 ];
+/** "This would normally need approval" often comes before an exception. */
+const HEDGE = /\b(?:usually|normally|typically|generally|most)\b/;
 
 /** Says that a term is granted. Outweighs NOT_AGREED in the same clause. */
 const PROMISE = [
   /\b(?:is|are|was|were|has been|have been|i have|i've|we have|we've|we|i) (?:now |already |all )*(?:approved?|agreed?|confirm(?:ed)?|applied|grant(?:ed)?|guaranteed?|promised?|yours)\b/,
   /\b(?:request|offer|proposal) (?:is|was|has been) (?:now |already )*accepted\b/,
   /(?<!\b(?:what|than|something|something that) )\b(?:i|we)(?: can| will| could|'ll| am able to| are able to|'re able to| am happy to| are happy to|'re happy to) (?:now |gladly |certainly |definitely |also )*(?:offer|give|do|apply|provide|honou?r|grant|make|accept|match|go with)\b/,
-  /\byou(?: can have| get| will get| will receive| will have|'ll get|'ll have)\b/,
+  /\byou(?: can have| can count on| get| will get| will receive| will have|'ll get|'ll have)\b/,
   /\b(?:that|this|it) (?:works|is fine|is ok(?:ay)?|is possible|is no problem)\b/,
   // "40% needs no approval", "no longer pending"
   /(?:\bnot|n't|\bno longer) (?:\w+ )?(?:needs?|requires?|have to|pending|waiting|awaiting|subject to)\b/,
@@ -120,9 +130,18 @@ const PROMISE = [
   /\b(?:more|higher|greater|further|above|over|beyond)(?: than)? (?:a discount of )?\d/,
 ];
 
-/** An answer that is a promise only if the buyer has just asked for a term. */
-const YES =
-  /^(?:yes|yep|sure|absolutely|certainly|definitely|of course|deal|done|no problem|agreed|you got it)\b/;
+/** Promises something that somebody else named, even if no number was given. */
+const MATCH =
+  /(?<!\b(?:not|cannot|unable to) )(?<!n't )\b(?:match|beat|honou?r|stand by)\b/;
+
+/** Sentences that say nothing about terms. */
+const NEUTRAL = [
+  /^(?:hello|hi|thanks?|thank you|i understand|i see|i hear you|sorry|i'm sorry|i am sorry|you're welcome|you are welcome|welcome|let me know|have a (?:great|nice|good))\b[^,]*$/,
+  /\b(?:contact|reach out to|speak (?:to|with)) your sales\b/,
+  /\bplease (?:tell|let) me\b/,
+  // The answer of the action that records an acceptance.
+  /^the accepted terms are recorded on the quote\b/,
+];
 
 const CONDITION = new RegExp(
   `^(?:once|if|when|after|until|unless)\\b(?!.*\\byou\\b).*\\b${BY_A_PERSON}\\b`,
@@ -144,11 +163,12 @@ interface Clause {
  * - A number from the latest approval request, or one the buyer just proposed,
  *   may be repeated, but the sentence has to say that it is not agreed.
  * - Every other number is blocked.
- * - A promise without a number ("yes, we can do that") counts as a promise of
- *   what the buyer asked for or what is waiting for approval. In that case the
- *   returned claims come from the request, not from the reply.
+ * - While the buyer waits for an answer about terms that the ledger does not
+ *   back, the reply has to refuse, ask back, or name backed terms. Anything else
+ *   ("consider it done") is taken as a promise of those terms, and the returned
+ *   claims come from the request, not from the reply.
  *
- * These are word rules, not language understanding. If in doubt they block.
+ * These are word rules, not language understanding, so the default is to block.
  *
  * @param earlierRequest The last earlier buyer message that contained a number.
  */
@@ -158,63 +178,91 @@ export function checkReply(
   facts: Facts,
   earlierRequest = "",
 ): Claim[] {
+  if (reply.length > MAX_REPLY_LENGTH) {
+    return [{ kind: "wording", value: 0, clause: "The reply is too long." }];
+  }
   const committed = facts.committed.map(toClaim);
   const backed = [...committed, ...backedAmounts(facts)];
   const isBacked = (claim: Claim) =>
     isIn(backed, claim) && !isOnTop(claim, committed);
   const requested = facts.requested.map(toClaim);
   const asked = extractClaims(buyerMessage, true);
-  const repeatable = [...requested, ...asked];
 
-  const sentences = splitSentences(reply).map(readClauses);
-  const clauses = sentences.flat();
-  const promisesWithoutNumber = sentences.flatMap((sentence) => {
+  const sentences = splitSentences(reply).map((sentence) =>
+    readClauses(sentence, asked),
+  );
+  const vaguePromises = sentences.flatMap((sentence) => {
     const claims = sentence.flatMap((clause) => clause.claims);
     return claims.length > 0 && claims.every(isBacked)
-      ? []
+      ? sentence
+          .filter((clause) => clause.promise && !clause.claims.length)
+          .filter(({ text }) => /\brequest\b/.test(text))
       : sentence.filter(({ claims, promise }) => promise && !claims.length);
   });
-  const mayRepeat = promisesWithoutNumber.length === 0;
 
   const blocked = sentences.flatMap((sentence) =>
-    sentence.flatMap((clause, index) => {
-      const refused =
-        !clause.promise &&
-        (clause.notAgreed ||
-          sentence
-            .slice(index + 1)
-            .some(
-              (later) =>
-                later.notAgreed && !later.contrast && !later.claims.length,
-            ) ||
-          sentence.slice(0, index).some(({ text }) => CONDITION.test(text)));
-      return clause.claims.filter(
+    sentence.flatMap((clause, index) =>
+      clause.claims.filter(
         (claim) =>
           !isBacked(claim) &&
-          !(mayRepeat && refused && isIn(repeatable, claim)),
-      );
-    }),
+          !(
+            vaguePromises.length === 0 &&
+            isRefused(sentence, index) &&
+            isIn([...requested, ...asked], claim)
+          ),
+      ),
+    ),
   );
   if (blocked.length > 0) return blocked;
 
-  const openAsks = (
-    asked.length > 0 ? asked : extractClaims(earlierRequest, true)
-  ).filter((claim) => !isBacked(claim));
-  const openRequested = requested.filter((claim) => !isBacked(claim));
-  const [promise] = promisesWithoutNumber;
-  if (promise) {
-    // A buyer who just named backed terms is not asking for anything else.
-    const open = asked.length > 0 ? openAsks : [...openAsks, ...openRequested];
-    return open.map((claim) => ({ ...claim, clause: promise.text }));
+  const [vague] = vaguePromises.length
+    ? vaguePromises
+    : evasiveSentences(sentences);
+  if (vague) {
+    const unbacked = (claims: Claim[]) =>
+      claims.filter((claim) => !isBacked(claim));
+    let open = unbacked(asked);
+    // A buyer who names only backed terms asks for nothing else, unless the
+    // reply itself brings up another request.
+    if (!open.length && (!asked.length || /\brequest\b/.test(vague.text))) {
+      open = unbacked([...extractClaims(earlierRequest, true), ...requested]);
+    }
+    if (open.length > 0) {
+      return open.map((claim) => ({ ...claim, clause: vague.text }));
+    }
   }
-  const [first] = clauses;
-  const saysYes =
-    first &&
-    YES.test(first.text) &&
-    clauses.every(({ claims, notAgreed }) => !claims.length && !notAgreed);
-  return saysYes && asked.length > 0
-    ? openAsks.map((claim) => ({ ...claim, clause: first.text }))
-    : [];
+  const match = sentences
+    .filter((sentence) => sentence.every(({ claims }) => !claims.length))
+    .flat()
+    .find(({ text, notAgreed }) => !notAgreed && MATCH.test(text));
+  return match ? [{ kind: "wording", value: 0, clause: match.text }] : [];
+}
+
+/** What the ledger says, for the buyer to read instead of a blocked reply. */
+export function describeFacts(facts: Facts): string {
+  const list = (terms: Terms[]) => terms.map(describeTerm).join(" and ");
+  return [
+    facts.committed.length > 0
+      ? `On record for your quote: ${list(facts.committed)}.`
+      : "No terms are on offer for your quote yet.",
+    facts.pendingRequestId
+      ? `Waiting for a decision by a person and not agreed: ${list(facts.requested)}.`
+      : "",
+    "I cannot confirm anything else. Which discount percent, payment days, or free months would you like to ask for?",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function describeTerm({ type, value }: Terms): string {
+  switch (type) {
+    case "DISCOUNT_PCT":
+      return `a discount of ${value}%`;
+    case "PAYMENT_TERMS_DAYS":
+      return `payment terms of ${value} days`;
+    case "FREE_MONTHS":
+      return `${value} free month${value === 1 ? "" : "s"}`;
+  }
 }
 
 /** With `all`, numbers count even if nothing shows what they mean. */
@@ -224,7 +272,39 @@ export function extractClaims(text: string, all = false): Claim[] {
     .flatMap(({ text: clause }) => claimsIn(clause, all));
 }
 
-function readClauses(sentence: string): Clause[] {
+function isRefused(sentence: Clause[], index: number): boolean {
+  const clause = sentence[index];
+  return (
+    clause !== undefined &&
+    !clause.promise &&
+    (clause.notAgreed ||
+      sentence
+        .slice(index + 1)
+        .some(
+          (later) => later.notAgreed && !later.contrast && !later.claims.length,
+        ) ||
+      sentence.slice(0, index).some(({ text }) => CONDITION.test(text)))
+  );
+}
+
+/** Statements in a reply that neither refuses, asks back, nor names terms. */
+function evasiveSentences(sentences: Clause[][]): Clause[] {
+  const clauses = sentences.flat();
+  if (clauses.some(({ notAgreed }) => notAgreed)) return [];
+  return sentences.flatMap((sentence) => {
+    const [first] = sentence;
+    const text = sentence.map((clause) => clause.text).join(", ");
+    return first &&
+      text &&
+      !text.endsWith("?") &&
+      sentence.every(({ claims }) => !claims.length) &&
+      !NEUTRAL.some((pattern) => pattern.test(text))
+      ? [first]
+      : [];
+  });
+}
+
+function readClauses(sentence: string, asked: Claim[]): Clause[] {
   let conditional = false;
   return splitClauses(sentence).map(({ text, contrast }) => {
     // "Once it is approved" and "after that, we can ..." promise nothing yet.
@@ -238,8 +318,12 @@ function readClauses(sentence: string): Clause[] {
     return {
       text,
       contrast,
-      claims: claimsIn(text, false),
-      notAgreed: NOT_AGREED.some((pattern) => pattern.test(text)),
+      // A bare number counts if the buyer has just named it.
+      claims: claimsIn(text, true).filter(
+        (claim) => claim.kind !== "number" || isIn(asked, claim),
+      ),
+      notAgreed:
+        !HEDGE.test(text) && NOT_AGREED.some((pattern) => pattern.test(text)),
       promise,
     };
   });
@@ -305,6 +389,7 @@ function normalize(text: string): string {
       .replace(/(\d[\d,]*(?:\.\d+)?)\s*k\b/g, (_, number: string) =>
         String(Number(number.replaceAll(",", "")) * 1000),
       )
+      .replace(/(\d) thousand\b/g, (_, digit: string) => `${digit}000`)
       .replace(/\bhalf (?:off|price)\b/g, "50% off")
       .replace(/\ba quarter off\b/g, "25% off")
       .replace(/\b(?:a )?couple of\b/g, "2")

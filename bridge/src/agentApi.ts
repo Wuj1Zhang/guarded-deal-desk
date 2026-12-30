@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { requestJson } from "./http.ts";
+import { HttpError, requestJson } from "./http.ts";
 import { GenerationLimiter } from "./limiter.ts";
 import { type GetOrg, jsonHeaders } from "./salesforce.ts";
 
@@ -109,13 +109,18 @@ export class AgentSession {
   }
 
   async end(): Promise<void> {
-    await requestJson("End session", this.#url, {
-      method: "DELETE",
-      headers: {
-        ...jsonHeaders(await this.#getOrg()),
-        "x-session-end-reason": "UserRequest",
-      },
-    });
+    try {
+      await requestJson("End session", this.#url, {
+        method: "DELETE",
+        headers: {
+          ...jsonHeaders(await this.#getOrg()),
+          "x-session-end-reason": "UserRequest",
+        },
+      });
+    } catch (error) {
+      // Already ended, for example after a long pause.
+      if (!(error instanceof HttpError && error.status === 404)) throw error;
+    }
   }
 }
 
