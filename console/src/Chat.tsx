@@ -30,6 +30,15 @@ export function Chat({ quote }: { quote: Quote }) {
     end.current?.scrollIntoView?.({ block: "nearest" });
   }, [messages, busy]);
 
+  // Runs when the chat ends and when another quote is chosen.
+  useEffect(() => {
+    if (!sessionId) return;
+    return () => {
+      // The bridge may have ended it already, so an error changes nothing.
+      void endSession(sessionId).catch(() => {});
+    };
+  }, [sessionId]);
+
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -51,12 +60,6 @@ export function Chat({ quote }: { quote: Quote }) {
       const { sessionId, greeting } = await startSession(quote);
       setSessionId(sessionId);
       setMessages([{ from: "agent", text: greeting }]);
-    });
-
-  const stop = () =>
-    run(async () => {
-      await endSession(sessionId);
-      setSessionId("");
     });
 
   function send(event: SubmitEvent) {
@@ -135,7 +138,7 @@ export function Chat({ quote }: { quote: Quote }) {
               type="button"
               className="quiet"
               disabled={busy}
-              onClick={() => void stop()}
+              onClick={() => setSessionId("")}
             >
               End chat
             </button>

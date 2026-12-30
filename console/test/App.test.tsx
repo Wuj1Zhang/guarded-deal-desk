@@ -10,7 +10,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../src/App.tsx";
 
 class FakeEventSource {
+  static readonly CLOSED = 2;
   static last: FakeEventSource;
+  readyState = 1;
   onopen?: () => void;
   onerror?: () => void;
   onmessage?: (event: { data: string }) => void;
@@ -156,6 +158,32 @@ test("a live event appears in the feed and brings in new requests", async () => 
   );
   screen.getByText("Approval requested");
   screen.getByRole("button", { name: "Approve" });
+});
+
+test("connects again after the browser has given up", async () => {
+  vi.useFakeTimers();
+  try {
+    render(<App />);
+    const first = FakeEventSource.last;
+    first.readyState = FakeEventSource.CLOSED;
+    act(() => first.onerror?.());
+    act(() => vi.advanceTimersByTime(5000));
+    expect(FakeEventSource.last).not.toBe(first);
+    await act(async () => FakeEventSource.last.onopen?.());
+    expect(screen.queryByText(/Not connected/)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("ends the session with the chat, even if the bridge forgot it", async () => {
+  answers["DELETE /api/sessions/s1"] = () =>
+    Response.json({ error: "No such session" }, { status: 404 });
+  await open();
+  fireEvent.click(screen.getByRole("button", { name: "Start chat" }));
+  fireEvent.click(await screen.findByRole("button", { name: "End chat" }));
+  await screen.findByRole("button", { name: "Start chat" });
+  expect(requests.at(-1)?.route).toBe("DELETE /api/sessions/s1");
 });
 
 test("says so when the connection to the bridge is lost", async () => {

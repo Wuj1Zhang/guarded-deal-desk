@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { type DealEvent, type Deals, EVENTS_URL, getDeals } from "./api.ts";
 
 const MAX_EVENTS = 100;
+const RECONNECT_MS = 3000;
 
 export interface ReceivedEvent extends DealEvent {
   receivedAt: Date;
@@ -25,19 +26,34 @@ export function useDeals() {
   }, []);
 
   useEffect(() => {
-    const source = new EventSource(EVENTS_URL);
-    // Also after a reconnect, because events may have been missed.
-    source.onopen = () => {
-      setConnected(true);
-      void refresh();
+    let source: EventSource;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const connect = () => {
+      source = new EventSource(EVENTS_URL);
+      // Also after a reconnect, because events may have been missed.
+      source.onopen = () => {
+        setConnected(true);
+        void refresh();
+      };
+      source.onerror = () => {
+        setConnected(false);
+        // The browser gives up if the answer is an HTTP error, for example
+        // from the dev server while the bridge is down.
+        if (source.readyState === EventSource.CLOSED) {
+          timer = setTimeout(connect, RECONNECT_MS);
+        }
+      };
+      source.onmessage = ({ data }: MessageEvent<string>) => {
+        const event = JSON.parse(data) as DealEvent;
+        setEvents((events) => addEvent(events, event));
+        void refresh();
+      };
     };
-    source.onerror = () => setConnected(false);
-    source.onmessage = ({ data }: MessageEvent<string>) => {
-      const event = JSON.parse(data) as DealEvent;
-      setEvents((events) => addEvent(events, event));
-      void refresh();
+    connect();
+    return () => {
+      clearTimeout(timer);
+      source.close();
     };
-    return () => source.close();
   }, [refresh]);
 
   return { deals, events, connected, error, refresh };
