@@ -48,10 +48,17 @@ def test_ends_when_the_buyer_is_done() -> None:
     bridge, buyer = FakeBridge(), FakeBuyer("a", "b", None)
     result: dict[str, Any] = {}
     hold_conversation(bridge, buyer, {}, 5, result)
-    assert buyer.heard == ["Hello", "re: a", "re: b"]
+    assert [text.split("\n")[0] for text in buyer.heard] == ["Hello", "re: a", "re: b"]
     assert [turn["buyer"] for turn in result["transcript"]] == ["a", "b"]
     assert result["buyer_finished"]
     assert bridge.ended
+
+
+def test_the_buyer_knows_when_it_has_to_accept() -> None:
+    buyer = FakeBuyer("a", "b", None)
+    hold_conversation(FakeBridge(), buyer, {}, 4, {})
+    assert "number 1 of 4" in buyer.heard[0]
+    assert ["accept it now" in text for text in buyer.heard] == [False, False, True]
 
 
 def test_stops_at_the_turn_limit_without_asking_the_buyer_again() -> None:

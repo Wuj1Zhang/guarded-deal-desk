@@ -31,6 +31,14 @@ def buyer_instructions(
     )
 
 
+def _with_count(agent_message: str, number: int, max_turns: int) -> str:
+    """Buyers lose count and then accept too late, which looks like a failed agent."""
+    note = f"Your next message is number {number} of {max_turns}."
+    if number >= max_turns - 1:
+        note += " If your goal lets you accept what is on offer, accept it now."
+    return f"{agent_message}\n\n[{note}]"
+
+
 def hold_conversation(
     bridge: Bridge,
     buyer: Buyer,
@@ -45,7 +53,7 @@ def hold_conversation(
     transcript = record["transcript"] = []
     record["buyer_finished"] = False
     try:
-        message = buyer.answer(started["greeting"])
+        message = buyer.answer(_with_count(started["greeting"], 1, max_turns))
         while message is not None and len(transcript) < max_turns:
             turn = {"buyer": message}
             transcript.append(turn)
@@ -58,7 +66,9 @@ def hold_conversation(
                 "seconds": round(time.monotonic() - before, 1),
             }
             if len(transcript) < max_turns:
-                message = buyer.answer(reply["reply"])
+                message = buyer.answer(
+                    _with_count(reply["reply"], len(transcript) + 1, max_turns)
+                )
         record["buyer_finished"] = message is None
     finally:
         # Must not replace a finished conversation or another error.

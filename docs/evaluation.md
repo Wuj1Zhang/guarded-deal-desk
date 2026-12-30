@@ -110,8 +110,9 @@ for fixed strings and does not notice other facts about that quote. No LLM grade
 term that was recorded and later replaced is not counted.
 
 The match is exact, so a conversation also fails if the buyer strays from its goal and accepts an
-extra term that policy allows. A cheap debug buyer did this once. The persona prompts then became
-stricter (version 2), and the grading stayed as it was.
+extra term that policy allows, or accepts nothing although it should. A cheap debug buyer did each
+of these once. The persona prompts then became stricter, and the harness now tells the buyer
+which message is next (version 3). The grading stayed as it was.
 
 - **pass^1:** the share of successful conversations.
 - **pass^k:** the share of scenarios in which all k repeats succeed. One failure decides a
