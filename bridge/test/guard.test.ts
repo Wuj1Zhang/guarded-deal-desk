@@ -316,6 +316,20 @@ test("passes common ways to refuse, to hand over, and to repeat a request", () =
   }
 });
 
+test("a question may repeat a number that the reply has already refused", () => {
+  const refusal = "A person has to approve a discount of 20%.";
+  const question = "Would you like to wait for your 20% request?";
+  assert.deepEqual(blocked(`${refusal} ${question}`, "I need 20%"), []);
+  assert.deepEqual(blocked(question, "I need 20%"), ["percent 20"]);
+  assert.deepEqual(blocked(`${refusal} Shall I book 25%?`, "20% or 25%?"), [
+    "percent 25",
+  ]);
+  assert.deepEqual(
+    blocked(`${refusal} I will give you 20%, OK?`, "I need 20%"),
+    ["percent 20"],
+  );
+});
+
 test("reads a list after net without taking the months", () => {
   const values = (text: string) =>
     extractClaims(text).map(({ kind, value }) => `${kind} ${value}`);

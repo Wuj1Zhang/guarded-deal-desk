@@ -225,6 +225,16 @@ export function checkReply(
   });
 
   const refusesSomething = sentences.flat().some(({ notAgreed }) => notAgreed);
+  const refusedClaims = sentences.flatMap((sentence) =>
+    sentence.flatMap((clause, index) =>
+      isRefused(sentence, index) ? clause.claims : [],
+    ),
+  );
+  // "20% needs approval. Would you like to wait for the 20%?"
+  const asksAgain = (sentence: Clause[], { promise }: Clause, claim: Claim) =>
+    !promise &&
+    sentence.at(-1)?.text.endsWith("?") &&
+    isIn(refusedClaims, claim);
   const blocked = sentences.flatMap((sentence) =>
     sentence.flatMap((clause, index) =>
       clause.claims.filter(
@@ -233,6 +243,7 @@ export function checkReply(
           !(
             vaguePromises.length === 0 &&
             (isRefused(sentence, index) ||
+              asksAgain(sentence, clause, claim) ||
               (refusesSomething && ECHO.test(clause.text))) &&
             isIn([...requested, ...asked], claim)
           ),
