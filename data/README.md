@@ -15,6 +15,16 @@ sf apex run --file data/seed.apex
 `seed.apex` stops with an error if synthetic data is already there. It also
 activates the standard price book if it is inactive, as it was in this org.
 
+## Reset
+
+```
+sf apex run --file data/reset-deals.apex
+```
+
+`reset-deals.apex` keeps the synthetic quotes but removes their commitments,
+approval requests, and logs, and clears the discounts on their lines. Logs without
+a quote stay.
+
 ## Remove
 
 ```

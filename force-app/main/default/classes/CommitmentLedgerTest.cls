@@ -82,7 +82,7 @@ private class CommitmentLedgerTest {
       Id = expired.Id,
       ExpirationDate = Date.today().addDays(-1)
     );
-    assertVoided(expired, 'quote expired after the offer');
+    assertVoided(expired, 'K6');
   }
 
   private static void assertVoided(Quote quote, String row) {

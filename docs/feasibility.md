@@ -167,3 +167,29 @@ evaluation run adds 600 to 1,200 records on top of the seed data. The harness
 must delete the records of a run once they are graded, and the seed data has to
 stay small.
 Source: https://help.salesforce.com/s/articleView?id=000383664&language=en_US&type=1
+
+## Agent turns and generations
+
+Measured on 2026-12-30 with `sf agent preview` traces of `Deal_Desk_Agent`, one
+session with four turns:
+
+| Turn                                 | Model steps | Response checks | Total |
+| ------------------------------------ | ----------- | --------------- | ----- |
+| Three turns with one action each     | 2           | 2               | 4     |
+| One turn that also changed subagent  | 3           | 2               | 5     |
+
+The traces show a groundedness check and an instruction adherence check for
+every reply. Whether they count toward the hourly limit is not documented, so
+they are assumed to. The bridge reserves 5 generations per message and at most
+120 per hour, which allows 24 messages per hour.
+
+Surprises:
+
+- Agent variables are internal by default, and starting a session that sets one
+  fails with `InternalVariableMutationAttemptException`. `visibility: "External"`
+  opens a variable to the Agent API. Without `mutable`, the agent cannot change it.
+- A newly activated version is not used at once. A session started seconds after
+  the activation still ran the previous version.
+- From API version 67.0, Apex runs queries and DML in user mode by default.
+- In the traces, the account and quote ids do not appear in the text sent to the
+  model. They are added when the action runs.

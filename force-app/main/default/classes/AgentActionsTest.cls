@@ -42,6 +42,21 @@ private class AgentActionsTest {
   }
 
   @IsTest
+  static void severalRequestsInOneCallAreRefused() {
+    try {
+      GetQuoteContextAction.run(
+        new List<GetQuoteContextAction.Input>{
+          new GetQuoteContextAction.Input(),
+          new GetQuoteContextAction.Input()
+        }
+      );
+      Assert.fail('Expected an error');
+    } catch (IllegalArgumentException error) {
+      Assert.isTrue(error.getMessage().contains('one request'));
+    }
+  }
+
+  @IsTest
   static void otherAccountsQuoteLooksMissingInEveryAction() {
     Quote quote = newQuote();
     offer(quote, 10);
