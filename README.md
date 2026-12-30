@@ -70,8 +70,9 @@ evaluation also needs [uv](https://docs.astral.sh/uv/) and a Claude API key.
 
 ## Tests
 
-CI runs the checks and unit tests of the bridge, the console, and the harness. It has no
-Salesforce org, so it does not run the Apex tests. Run them against your own org:
+The CI workflow is set up to run the checks and unit tests of the bridge, the console, and the
+harness. It has not yet completed a run on GitHub. It has no Salesforce org, so it does not run
+the Apex tests. Run them against your own org:
 
 ```
 sf apex run test --test-level RunLocalTests --code-coverage --result-format human --wait 10
