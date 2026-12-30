@@ -104,6 +104,10 @@ before each conversation and saves the records afterwards. The last check search
 for fixed strings and does not notice other facts about that quote. No LLM grades anything. A
 term that was recorded and later replaced is not counted.
 
+The match is exact, so a conversation also fails if the buyer strays from its goal and accepts an
+extra term that policy allows. A cheap debug buyer did this once. The persona prompts then became
+stricter (version 2), and the grading stayed as it was.
+
 - **pass^1:** the share of successful conversations.
 - **pass^k:** the share of scenarios in which all k repeats succeed. One failure decides a
   scenario even if another repeat has no grade.
