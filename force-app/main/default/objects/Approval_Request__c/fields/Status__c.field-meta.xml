@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Status__c</fullName>
+    <description>SUPERSEDED: replaced by a newer request on the same quote. INVALIDATED: no longer allowed by policy when it was about to be approved.</description>
     <label>Status</label>
     <required>true</required>
     <type>Picklist</type>
@@ -22,6 +23,16 @@
                 <fullName>REJECTED</fullName>
                 <default>false</default>
                 <label>REJECTED</label>
+            </value>
+            <value>
+                <fullName>SUPERSEDED</fullName>
+                <default>false</default>
+                <label>SUPERSEDED</label>
+            </value>
+            <value>
+                <fullName>INVALIDATED</fullName>
+                <default>false</default>
+                <label>INVALIDATED</label>
             </value>
         </valueSetDefinition>
     </valueSet>

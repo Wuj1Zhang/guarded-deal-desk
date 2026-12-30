@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>One row per policy evaluation, including outcomes that create no commitment or approval request.</description>
+    <label>Decision Log</label>
+    <nameField>
+        <displayFormat>DEC-{00000}</displayFormat>
+        <label>Decision Log Number</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Decision Logs</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

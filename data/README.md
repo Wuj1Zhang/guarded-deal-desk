@@ -21,8 +21,8 @@ activates the standard price book if it is inactive, as it was in this org.
 sf apex run --file data/unseed.apex
 ```
 
-`unseed.apex` leaves the price book active. It also leaves `Guard_Log__c`
-records in place, with a blank quote. Delete those separately.
+`unseed.apex` leaves the price book active. It also leaves `Guard_Log__c` and
+`Decision_Log__c` records in place, with a blank quote. Delete those separately.
 
 Do not attach other records to the synthetic accounts and opportunities.
 Records that the platform deletes together with their parent are removed too,

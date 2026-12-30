@@ -43,7 +43,7 @@ private class DealRecordsTest {
   }
 
   @IsTest
-  static void deletingQuoteRemovesItsRecords() {
+  static void deletingQuoteRemovesItsRecordsButKeepsLogs() {
     Quote quote = insertQuote();
     insert newCommitment(quote.Id);
     insert newApproval(quote.Id);
@@ -54,6 +54,12 @@ private class DealRecordsTest {
       Session_Id__c = 'test-session'
     );
     insert log;
+    Decision_Log__c decision = new Decision_Log__c(
+      Quote__c = quote.Id,
+      Overall_Decision__c = 'REJECT',
+      Reason_Code__c = 'NO_POLICY_MATCH'
+    );
+    insert decision;
 
     delete quote;
 
@@ -61,6 +67,12 @@ private class DealRecordsTest {
     Assert.areEqual(0, [SELECT COUNT() FROM Approval_Request__c]);
     log = [SELECT Quote__c FROM Guard_Log__c WHERE Id = :log.Id];
     Assert.isNull(log.Quote__c);
+    decision = [
+      SELECT Quote__c
+      FROM Decision_Log__c
+      WHERE Id = :decision.Id
+    ];
+    Assert.isNull(decision.Quote__c);
   }
 
   // The seed cleanup deletes opportunities and relies on this cascade.

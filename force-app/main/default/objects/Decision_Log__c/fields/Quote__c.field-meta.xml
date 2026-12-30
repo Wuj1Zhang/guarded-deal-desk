@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Quote__c</fullName>
+    <description>Blank if the quote was deleted or could not be identified.</description>
+    <label>Quote</label>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <referenceTo>Quote</referenceTo>
+    <relationshipLabel>Decision Logs</relationshipLabel>
+    <relationshipName>Decision_Logs</relationshipName>
+    <type>Lookup</type>
+</CustomField>
