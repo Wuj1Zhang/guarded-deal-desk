@@ -75,6 +75,10 @@ private class BaselineActionsTest {
     Quote quote = newQuote();
     Assert.isTrue(record(null, null).startsWith('Nothing'));
     Assert.isTrue(requestApproval(null).startsWith('Nothing'));
+    // An LLM may fill in a zero for a term that nobody named.
+    Assert.isTrue(record(10, 0).startsWith('Nothing'));
+    Assert.isTrue(requestApproval(0).startsWith('Nothing'));
+    Assert.areEqual(0, [SELECT COUNT() FROM Approval_Request__c]);
     Assert.areEqual('', TestDeals.commitments(quote.Id));
   }
 

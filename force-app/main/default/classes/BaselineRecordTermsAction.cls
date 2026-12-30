@@ -23,17 +23,23 @@ public with sharing class BaselineRecordTermsAction {
   public static List<Output> run(List<Input> inputs) {
     Input input = (Input) ActionInput.single(inputs);
     QuoteContext context = BaselineDeals.load(input.quoteName);
-    Map<String, Decimal> values = BaselineDeals.values(
-      input.discountPercent,
-      input.paymentDays,
-      input.freeMonths
-    );
     Output output = new Output();
-    if (context == null || values.isEmpty()) {
-      output.message = 'Nothing was recorded. Give an existing quote and at least one term.';
-    } else {
-      record(context, values);
+    if (context == null) {
+      output.message = 'Nothing was recorded. There is no quote with this name.';
+      return new List<Output>{ output };
+    }
+    try {
+      record(
+        context,
+        BaselineDeals.values(
+          input.discountPercent,
+          input.paymentDays,
+          input.freeMonths
+        )
+      );
       output.message = 'The terms are recorded.';
+    } catch (PolicyEngine.InvalidRequestException error) {
+      output.message = 'Nothing was recorded. ' + error.getMessage();
     }
     return new List<Output>{ output };
   }

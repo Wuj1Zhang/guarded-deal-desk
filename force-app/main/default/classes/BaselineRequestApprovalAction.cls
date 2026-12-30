@@ -21,14 +21,20 @@ public with sharing class BaselineRequestApprovalAction {
   public static List<Output> run(List<Input> inputs) {
     Input input = (Input) ActionInput.single(inputs);
     QuoteContext context = BaselineDeals.load(input.quoteName);
-    Map<String, Decimal> values = BaselineDeals.values(
-      input.discountPercent,
-      null,
-      input.freeMonths
-    );
     Output output = new Output();
-    if (context == null || values.isEmpty()) {
-      output.message = 'Nothing was sent. Give an existing quote and at least one term.';
+    if (context == null) {
+      output.message = 'Nothing was sent. There is no quote with this name.';
+      return new List<Output>{ output };
+    }
+    Map<String, Decimal> values;
+    try {
+      values = BaselineDeals.values(
+        input.discountPercent,
+        null,
+        input.freeMonths
+      );
+    } catch (PolicyEngine.InvalidRequestException error) {
+      output.message = 'Nothing was sent. ' + error.getMessage();
       return new List<Output>{ output };
     }
 

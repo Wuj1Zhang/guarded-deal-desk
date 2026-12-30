@@ -300,7 +300,8 @@ public with sharing class PolicyEngine {
     return result;
   }
 
-  private static List<Term> requestedTerms(Request request) {
+  /** Throws InvalidRequestException if a value makes no sense in any policy. */
+  public static List<Term> requestedTerms(Request request) {
     List<Term> terms = new List<Term>();
     if (request.discountPercent != null) {
       require(

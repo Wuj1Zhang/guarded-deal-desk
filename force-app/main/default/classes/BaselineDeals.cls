@@ -28,20 +28,19 @@ public with sharing class BaselineDeals {
     return PolicyEngine.evaluate(request, policy);
   }
 
+  /** Throws PolicyEngine.InvalidRequestException for a zero, for example. */
   public static Map<String, Decimal> values(
     Decimal discountPercent,
     Decimal paymentDays,
     Decimal freeMonths
   ) {
+    PolicyEngine.Request request = new PolicyEngine.Request();
+    request.discountPercent = discountPercent;
+    request.paymentDays = paymentDays;
+    request.freeMonths = freeMonths;
     Map<String, Decimal> values = new Map<String, Decimal>();
-    if (discountPercent != null) {
-      values.put(PolicyEngine.DISCOUNT, discountPercent);
-    }
-    if (paymentDays != null) {
-      values.put(PolicyEngine.PAYMENT_DAYS, paymentDays);
-    }
-    if (freeMonths != null) {
-      values.put(PolicyEngine.FREE_MONTHS, freeMonths);
+    for (PolicyEngine.Term term : PolicyEngine.requestedTerms(request)) {
+      values.put(term.type, term.requested);
     }
     return values;
   }
