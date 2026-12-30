@@ -31,7 +31,7 @@ export interface Deal {
 }
 
 export interface BridgeOptions {
-  desk: Pick<DealDesk, "facts" | "logBlocked" | "decide">;
+  desk: Pick<DealDesk, "deals" | "facts" | "logBlocked" | "decide">;
   startAgent: (
     agent: AgentName,
     deal: Deal,
@@ -145,7 +145,8 @@ export function createBridge({
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache",
     });
-    response.flushHeaders();
+    // A comment. Without any content, proxies hold back the headers.
+    response.write(":\n\n");
     const send = (event: DealEvent) =>
       response.write(`data: ${JSON.stringify(event)}\n\n`);
     events.on("deal", send);
@@ -175,6 +176,8 @@ export function createBridge({
     switch (route) {
       case "GET events":
         return streamEvents(response);
+      case "GET deals":
+        return sendJson(response, 200, await desk.deals());
       case "GET limit":
         return sendJson(response, 200, { messages: availableMessages() });
       case "POST sessions":

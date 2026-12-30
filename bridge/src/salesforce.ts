@@ -1,6 +1,6 @@
 import { requestJson, requireEnv } from "./http.ts";
 
-const API_PATH = "/services/data/v68.0";
+export const API_PATH = "/services/data/v68.0";
 const RENEW_BEFORE_EXPIRY_MS = 5 * 60_000;
 
 export interface Org {

@@ -31,6 +31,7 @@ async function start(
     desk: {
       facts: async (accountId) => (accountId === "001A" ? facts : null),
       logBlocked: async (entry) => void logged.push({ ...entry }),
+      deals: async () => ({ quotes: [], approvals: [] }),
       decide: async () => ({ status: "APPROVED", reason: null }),
       ...desk,
     },
@@ -290,5 +291,6 @@ test("streams deal events", async (t) => {
     received += chunk;
     if (received.includes("data:")) break;
   }
+  assert.ok(received.startsWith(":"), "headers must not wait for an event");
   assert.ok(received.includes(`data: ${JSON.stringify(event)}\n\n`));
 });

@@ -44,14 +44,15 @@ decide approval requests, but cannot write commitments. To set it up in an org:
 `npm start` listens on `127.0.0.1:3000` (`BRIDGE_PORT` changes the port). It has no
 login of its own, so do not expose it to a network.
 
-| Request                       | Body                                                       | Answer                                        |
-| ----------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
-| `POST /sessions`              | `accountId`, `quoteId`, optional `runId`, `guard`, `agent` | `sessionId`, `greeting`                       |
-| `POST /sessions/:id/messages` | `text`                                                     | `reply`, `blocked`, `claims`                  |
-| `DELETE /sessions/:id`        |                                                            | 204                                           |
-| `POST /approvals/:id`         | `approve`                                                  | `status`, `reason`                            |
-| `GET /events`                 |                                                            | server-sent deal events, new ones only        |
-| `GET /limit`                  |                                                            | `messages` that the hourly limit still allows |
+| Request                       | Body                                                       | Answer                                             |
+| ----------------------------- | ---------------------------------------------------------- | -------------------------------------------------- |
+| `POST /sessions`              | `accountId`, `quoteId`, optional `runId`, `guard`, `agent` | `sessionId`, `greeting`                            |
+| `POST /sessions/:id/messages` | `text`                                                     | `reply`, `blocked`, `claims`                       |
+| `DELETE /sessions/:id`        |                                                            | 204                                                |
+| `POST /approvals/:id`         | `approve`                                                  | `status`, `reason`                                 |
+| `GET /deals`                  |                                                            | `quotes`, and `approvals` that wait for a decision |
+| `GET /events`                 |                                                            | server-sent deal events, new ones only             |
+| `GET /limit`                  |                                                            | `messages` that the hourly limit still allows      |
 
 `agent` is `enforced` (the default) or `instructions`, the baseline agent of the
 evaluation. Its id goes in `SALESFORCE_BASELINE_AGENT_ID`.
