@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classAccesses>
+        <apexClass>BaselineLookupAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>BaselineRecordTermsAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>BaselineRequestApprovalAction</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <description>For the baseline agent of the evaluation only. Its actions write terms without checking policy, so never assign it to the user of the real agent.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Deal Desk Baseline</label>
+</PermissionSet>

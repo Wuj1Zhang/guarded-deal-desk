@@ -16,6 +16,7 @@ global with sharing class QuoteFactsResource {
   }
 
   global class Facts {
+    global String quoteName;
     global Decimal total;
     /** Accepted commitments and offers that still stand. */
     global List<Terms> committed = new List<Terms>();
@@ -41,6 +42,7 @@ global with sharing class QuoteFactsResource {
     }
 
     Facts facts = new Facts();
+    facts.quoteName = context.quote.Name;
     facts.total = context.quote.Subtotal;
     for (Commitment__c commitment : context.commitments) {
       if (

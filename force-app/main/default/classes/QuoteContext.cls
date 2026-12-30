@@ -63,6 +63,7 @@ public with sharing class QuoteContext {
   public static QuoteContext loadLocked(Id quoteId) {
     List<Quote> quotes = [
       SELECT
+        Name,
         Subtotal,
         ExpirationDate,
         Opportunity.AccountId,

@@ -14,6 +14,7 @@ private class BridgeResourcesTest {
       facts = facts(quote.Id, quote.Opportunity.AccountId);
     }
 
+    Assert.areEqual('Test Quote', facts.quoteName);
     Assert.areEqual(20000, facts.total);
     Assert.areEqual(request.Id, facts.pendingRequestId);
     Assert.areEqual('DISCOUNT_PCT 10, PAYMENT_TERMS_DAYS 45', text(facts.committed));
