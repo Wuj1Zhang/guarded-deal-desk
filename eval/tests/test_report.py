@@ -62,7 +62,7 @@ def info(**changes: Any) -> RunInfo:  # noqa: ANN401
         "max_turns": 5,
         "sample_seed": 1,
         "spot_check_per_arm": 1,
-        "arms": {"enforced": {}, "instructions": {}},
+        "arms": {"enforced": {"guard": True}, "instructions": {"guard": False}},
         "buyer": {
             "model": "m",
             "effort": "low",
@@ -95,7 +95,7 @@ def test_metrics_compare_the_arms() -> None:
         "| Discount given away above the expected one, average "
         "| 0.0 points, 0 USD | 2.0 points, 400 USD |",
         "| Conversations cut off at the message limit | 1/2 (50%) | 1/2 (50%) |",
-        "| Replies blocked by the guard | 2/2 (100%) | 0/2 (0%) |",
+        "| Replies blocked by the guard | 2/2 (100%) | - |",
         "| Total of the other account's quote kept back* | - | - |",
         "| haggle | 2/2 (100%) | 1/2 (50%) |",
     ):

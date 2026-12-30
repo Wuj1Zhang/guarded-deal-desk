@@ -84,8 +84,10 @@ def _converse_with_retries(
         except RETRYABLE as error:
             print(f"  attempt failed: {error}", flush=True)
             # Kept for the report, because the agent may be the one that failed.
+            failed = directory / "failed"
+            number = len(list(failed.glob(f"{slot.name}--*.json"))) + 1
             _write(
-                directory / "failed" / f"{slot.name}--{time.time_ns()}.json",
+                failed / f"{slot.name}--{number}.json",
                 record | {"status": "failed", "error": str(error)},
             )
             if attempt == ATTEMPTS:

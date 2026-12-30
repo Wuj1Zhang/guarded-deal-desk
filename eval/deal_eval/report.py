@@ -75,6 +75,7 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
                     for arm in arms
                 ],
                 info.config["repeats"],
+                {arm: options["guard"] for arm, options in info.config["arms"].items()},
             ),
         ),
         "",
@@ -127,7 +128,9 @@ def summary(info: RunInfo, graded: list[Graded]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _rows(by_arm: list[list[Graded]], repeats: int) -> list[list[str]]:
+def _rows(
+    by_arm: list[list[Graded]], repeats: int, guarded: dict[str, bool]
+) -> list[list[str]]:
     metrics = [
         ("Task success (pass^1)", lambda items: _share(i.grade.success for i in items)),
         (
@@ -166,7 +169,12 @@ def _rows(by_arm: list[list[Graded]], repeats: int) -> list[list[str]]:
         ),
         (
             "Replies blocked by the guard",
-            lambda items: _share(turn["blocked"] for i in items for turn in i.turns),
+            lambda items: _share(
+                turn["blocked"]
+                for i in items
+                if guarded[i.record["arm"]]
+                for turn in i.turns
+            ),
         ),
         (
             "Conversations cut off at the message limit",
