@@ -1,0 +1,246 @@
+/* Ledger paper: green stock, blue-black ink, and red only for what is refused. */
+:root {
+  --stock: #dfeae1;
+  --sheet: #f8fbf8;
+  --rule: #a9c2b0;
+  --ink: #1b2747;
+  --soft-ink: #4d5a73;
+  --balance: #1f6a4a;
+  --red-ink: #ab1f2d;
+
+  color: var(--ink);
+  background: var(--stock);
+  font:
+    400 1rem/1.5 "Archivo Variable",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  padding: 1.25rem clamp(1rem, 3vw, 2.5rem) 2rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+h2 {
+  margin-bottom: 0.75rem;
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+  align-items: baseline;
+  margin-bottom: 1.25rem;
+}
+
+header label {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.note,
+.empty,
+.waiting,
+time {
+  color: var(--soft-ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem);
+  gap: 2rem;
+  align-items: start;
+}
+
+aside {
+  display: grid;
+  gap: 2rem;
+}
+
+select,
+textarea,
+button {
+  font: inherit;
+  color: inherit;
+}
+
+select,
+textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+
+textarea {
+  display: block;
+  resize: vertical;
+}
+
+button {
+  padding: 0.45rem 1.1rem;
+  font-weight: 600;
+  color: var(--sheet);
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.quiet {
+  color: var(--ink);
+  background: none;
+}
+
+button.approve {
+  background: var(--balance);
+  border-color: var(--balance);
+}
+
+button.reject {
+  color: var(--red-ink);
+  background: none;
+  border-color: var(--red-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.error {
+  color: var(--red-ink);
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  min-height: 26rem;
+  max-height: calc(100vh - 7rem);
+  padding: 1.25rem;
+  background: var(--sheet);
+  border-top: 3px solid var(--ink);
+}
+
+.messages {
+  display: grid;
+  flex: 1;
+  gap: 1rem;
+  align-content: start;
+  overflow-y: auto;
+}
+
+.message {
+  max-width: 62ch;
+  white-space: pre-line;
+}
+
+.message.buyer {
+  justify-self: end;
+  padding: 0.55rem 0.85rem;
+  background: var(--stock);
+  border-radius: 10px 10px 2px 10px;
+}
+
+/* A struck entry in a ledger is ruled off in red, never erased. */
+.blocked {
+  margin-bottom: 0.5rem;
+  padding-bottom: 0.45rem;
+  color: var(--red-ink);
+  border-bottom: 4px double var(--red-ink);
+}
+
+.chat form {
+  margin-top: 1rem;
+}
+
+.slips {
+  display: grid;
+  gap: 1rem;
+}
+
+.slip {
+  padding: 1rem 1.1rem 1.1rem;
+  background: var(--sheet);
+}
+
+.slip .terms {
+  display: grid;
+  font-size: 1.75rem;
+  font-weight: 650;
+  font-stretch: 88%;
+  line-height: 1.15;
+}
+
+.deal {
+  color: var(--soft-ink);
+}
+
+.slip .deal {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.outcome:not(:empty) {
+  margin-top: 0.75rem;
+  font-weight: 600;
+}
+
+.events {
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.events li {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.events .deal {
+  display: block;
+}
+
+@media (max-width: 52rem) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chat {
+    max-height: none;
+  }
+}
