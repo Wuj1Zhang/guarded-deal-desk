@@ -174,6 +174,9 @@ session with four turns:
 | Three turns with one action each     | 2           | 2               | 4     |
 | One turn that also changed subagent  | 3           | 2               | 5     |
 
+`Deal_Desk_Baseline`, measured on the same day with two turns, used 3 generations for an answer
+without a model-chosen action and 4 for a turn that recorded terms and requested an approval.
+
 The traces show a groundedness check and an instruction adherence check for
 every reply. Whether they count toward the hourly limit is not documented, so
 they are assumed to. The bridge reserves 5 generations per message and at most
