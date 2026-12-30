@@ -33,6 +33,10 @@ private class DealDeskTest {
     Quote accepted = newQuote();
     TestDeals.insertCommitment(accepted.Id, 'DISCOUNT_PCT', 8, 'ACCEPTED', Date.today().addDays(-1));
     row('F8', accepted, 10, null, null, 'AUTO_APPROVE', 'DISCOUNT_PCT 8 ACCEPTED, DISCOUNT_PCT 10 OFFERED', '');
+
+    Quote withTerms = newQuote();
+    TestDeals.insertCommitment(withTerms.Id, 'PAYMENT_TERMS_DAYS', 45, 'OFFERED', Date.today().addDays(7));
+    row('F9', withTerms, 10, null, null, 'AUTO_APPROVE', 'PAYMENT_TERMS_DAYS 45 OFFERED, DISCOUNT_PCT 10 OFFERED', '');
   }
 
   @IsTest
@@ -199,6 +203,16 @@ private class DealDeskTest {
       new List<String>{ 'APPROVAL_REQUESTED', 'REQUEST_EVALUATED' },
       types
     );
+  }
+
+  @IsTest
+  static void failedEventIsNotIgnored() {
+    try {
+      DealEvents.publish(null, 'TEST', 'The quote id is required.');
+      Assert.fail('Expected an error');
+    } catch (DealEvents.PublishException error) {
+      Assert.areEqual(0, DealEvents.published.size());
+    }
   }
 
   private static Quote newQuote() {

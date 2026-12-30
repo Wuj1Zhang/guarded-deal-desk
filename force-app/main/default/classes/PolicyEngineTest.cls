@@ -64,6 +64,24 @@ private class PolicyEngineTest {
   }
 
   @IsTest
+  static void mixedQuoteTakesTheLowerOfEachLimit() {
+    PolicyEngine.Context context = context('SMB', 20000, MIXED);
+    context.rules = new List<Pricing_Policy__mdt>{
+      rule('Software', 10, 15),
+      rule('Services', 5, 20)
+    };
+
+    PolicyEngine.Term term = PolicyEngine.evaluate(
+        request(1, null, null),
+        context
+      )
+      .terms[0];
+
+    Assert.areEqual(5, term.autoLimit, 'B7');
+    Assert.areEqual(15, term.approvalLimit, 'B7');
+  }
+
+  @IsTest
   static void paymentTerms() {
     paymentDays('C1', 'SMB', 30, 'AUTO_APPROVE', 30);
     paymentDays('C2', 'SMB', 31, 'COUNTER', 30);
@@ -360,6 +378,24 @@ private class PolicyEngineTest {
         );
       }
     }
+  }
+
+  private static Pricing_Policy__mdt rule(
+    String family,
+    Decimal autoLimit,
+    Decimal approvalLimit
+  ) {
+    return new Pricing_Policy__mdt(
+      DeveloperName = 'Test_' + family,
+      Account_Tier__c = 'SMB',
+      Product_Family__c = family,
+      Min_Deal_Amount__c = 0,
+      Max_Auto_Discount__c = autoLimit,
+      Max_Approval_Discount__c = approvalLimit,
+      Max_Payment_Days__c = 30,
+      Max_Free_Months__c = 0,
+      Approver_Level__c = 'SALES_MANAGER'
+    );
   }
 
   private static PolicyEngine.Request request(

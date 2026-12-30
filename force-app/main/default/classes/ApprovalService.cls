@@ -101,6 +101,11 @@ public with sharing class ApprovalService {
   }
 
   private static QuoteContext contextOf(Id requestId) {
+    if (!FeatureManagement.checkPermission('Approve_Deal_Requests')) {
+      throw new DecisionException(
+        'You do not have permission to decide approval requests.'
+      );
+    }
     List<Approval_Request__c> found = [
       SELECT Quote__c
       FROM Approval_Request__c

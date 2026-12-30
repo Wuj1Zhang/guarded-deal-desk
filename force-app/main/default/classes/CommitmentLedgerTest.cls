@@ -28,18 +28,21 @@ private class CommitmentLedgerTest {
   static void unavailableOffersCannotBeAccepted() {
     Quote quote = newQuote();
     assertRefused('K3', quote.Opportunity.AccountId, offer(quote, 'DISCOUNT_PCT', 10, 'OFFERED', -1));
-    assertRefused('K4', quote.Opportunity.AccountId, offer(quote, 'DISCOUNT_PCT', 10, 'REVOKED', 7));
+    assertRefused('K3', quote.Opportunity.AccountId, offer(quote, 'DISCOUNT_PCT', 10, 'REVOKED', 7));
 
     Id otherAccount = newQuote().Opportunity.AccountId;
     Commitment__c valid = offer(quote, 'DISCOUNT_PCT', 10, 'OFFERED', 7);
-    assertRefused('other account', otherAccount, valid);
-    assertRefused('no account', null, valid);
+    assertNotFound(otherAccount, valid.Id);
+    assertNotFound(null, valid.Id);
+    Commitment__c missing = offer(quote, 'DISCOUNT_PCT', 10, 'OFFERED', 7);
+    delete missing;
+    assertNotFound(quote.Opportunity.AccountId, missing.Id);
 
     Assert.areEqual(
       'DISCOUNT_PCT 10 OFFERED, DISCOUNT_PCT 10 REVOKED, DISCOUNT_PCT 10 OFFERED',
       TestDeals.commitments(quote.Id)
     );
-    assertLineDiscount(quote, null, 'K3, K4');
+    assertLineDiscount(quote, null, 'K3');
   }
 
   @IsTest
@@ -56,11 +59,53 @@ private class CommitmentLedgerTest {
     assertLineDiscount(quote, 12, 'K5');
   }
 
+  @IsTest
+  static void changedDealVoidsTheOffer() {
+    Quote otherTier = newQuote();
+    update new Account(Id = otherTier.Opportunity.AccountId, Tier__c = 'SMB');
+    assertVoided(otherTier, 'K4 tier');
+
+    Quote otherBand = newQuote();
+    TestDeals.setLines(otherBand.Id, 50000, new List<String>{ 'Software' });
+    assertVoided(otherBand, 'K4 band');
+
+    Quote otherFamilies = newQuote();
+    TestDeals.setLines(
+      otherFamilies.Id,
+      20000,
+      new List<String>{ 'Software', 'Services' }
+    );
+    assertVoided(otherFamilies, 'K4 families');
+  }
+
+  private static void assertVoided(Quote quote, String row) {
+    Commitment__c result = CommitmentLedger.accept(
+      quote.Opportunity.AccountId,
+      offer(quote, 'DISCOUNT_PCT', 10, 'OFFERED', 7).Id
+    );
+    Assert.areEqual('REVOKED', result.Status__c, row);
+    Assert.areEqual(
+      'DISCOUNT_PCT 10 REVOKED',
+      TestDeals.commitments(quote.Id),
+      row
+    );
+    assertLineDiscount(quote, null, row);
+  }
+
+  private static void assertNotFound(Id accountId, Id commitmentId) {
+    try {
+      CommitmentLedger.accept(accountId, commitmentId);
+      Assert.fail('L1: expected an error');
+    } catch (CommitmentLedger.CommitmentException error) {
+      Assert.areEqual(PolicyEngine.NOT_FOUND_REASON, error.getMessage(), 'L1');
+    }
+  }
+
   private static Quote newQuote() {
     return TestDeals.insertQuote(
       'Enterprise',
       20000,
-      new List<String>{ 'Software', 'Services' }
+      new List<String>{ 'Software', 'Software' }
     );
   }
 

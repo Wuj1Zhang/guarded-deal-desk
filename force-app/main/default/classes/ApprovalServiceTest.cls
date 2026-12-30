@@ -9,6 +9,27 @@ private class ApprovalServiceTest {
   private static final String ONLY_OLD_OFFER = 'DISCOUNT_PCT 10 OFFERED';
   private static final String APPROVED_OFFER = 'DISCOUNT_PCT 10 REVOKED, DISCOUNT_PCT 18 OFFERED';
 
+  private static User approver {
+    get {
+      if (approver == null) {
+        approver = insertUser('approver');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+          insert new PermissionSetAssignment(
+            AssigneeId = approver.Id,
+            PermissionSetId = [
+              SELECT Id
+              FROM PermissionSet
+              WHERE Name = 'Deal_Desk_Admin'
+            ]
+            .Id
+          );
+        }
+      }
+      return approver;
+    }
+    set;
+  }
+
   @IsTest
   static void approveCommitsTheRequestedValue() {
     Approval_Request__c request = pending(null, 'SALES_MANAGER');
@@ -28,7 +49,7 @@ private class ApprovalServiceTest {
       FROM Approval_Request__c
       WHERE Id = :request.Id
     ];
-    Assert.areEqual(UserInfo.getUserId(), request.Decided_By__c, 'H1');
+    Assert.areEqual(approver.Id, request.Decided_By__c, 'H1');
     Assert.isNotNull(request.Decided_At__c, 'H1');
     Assert.areEqual(
       'APPROVAL_DECIDED',
@@ -63,7 +84,7 @@ private class ApprovalServiceTest {
   static void grownQuoteWithinTheApproversLevel() {
     Approval_Request__c request = pending(null, 'SALES_DIRECTOR');
     TestDeals.setLines(request.Quote__c, 60000, SOFTWARE);
-    approve('H8', request, 'APPROVED', APPROVED_OFFER);
+    approve('H9', request, 'APPROVED', APPROVED_OFFER);
   }
 
   @IsTest
@@ -90,7 +111,7 @@ private class ApprovalServiceTest {
 
     Assert.areEqual(
       'REJECTED',
-      ApprovalService.reject(request.Id).Status__c,
+      rejectAs(approver, request.Id).Status__c,
       'H6'
     );
     Assert.areEqual(
@@ -103,14 +124,14 @@ private class ApprovalServiceTest {
   @IsTest
   static void decidedRequestCannotBeDecidedAgain() {
     Approval_Request__c request = pending(null, 'SALES_MANAGER');
-    ApprovalService.approve(request.Id);
+    approveAs(approver, request.Id);
 
     for (Boolean approve : new List<Boolean>{ true, false }) {
       try {
         if (approve) {
-          ApprovalService.approve(request.Id);
+          approveAs(approver, request.Id);
         } else {
-          ApprovalService.reject(request.Id);
+          rejectAs(approver, request.Id);
         }
         Assert.fail('H7: expected an error');
       } catch (ApprovalService.DecisionException error) {
@@ -121,6 +142,72 @@ private class ApprovalServiceTest {
         );
       }
     }
+  }
+
+  @IsTest
+  static void decidingNeedsThePermission() {
+    Approval_Request__c request = pending(null, 'SALES_MANAGER');
+    User outsider = insertUser('outsider');
+
+    for (Boolean approve : new List<Boolean>{ true, false }) {
+      try {
+        if (approve) {
+          approveAs(outsider, request.Id);
+        } else {
+          rejectAs(outsider, request.Id);
+        }
+        Assert.fail('H8: expected an error');
+      } catch (ApprovalService.DecisionException error) {
+        Assert.areEqual(
+          '18% NEEDS_APPROVAL PENDING SALES_MANAGER',
+          TestDeals.requests(request.Quote__c),
+          'H8'
+        );
+        Assert.areEqual(
+          ONLY_OLD_OFFER,
+          TestDeals.commitments(request.Quote__c),
+          'H8'
+        );
+      }
+    }
+  }
+
+  // Both users see all records, so only the custom permission differs.
+  private static User insertUser(String name) {
+    User user = new User(
+      LastName = name,
+      Alias = name.left(8),
+      Email = name + '@example.com',
+      Username = name + '.' + UserInfo.getOrganizationId() + '@example.com',
+      ProfileId = [
+        SELECT Id
+        FROM Profile
+        WHERE Name = 'System Administrator'
+      ]
+      .Id,
+      TimeZoneSidKey = UserInfo.getTimeZone().getID(),
+      LocaleSidKey = 'en_US',
+      LanguageLocaleKey = 'en_US',
+      EmailEncodingKey = 'UTF-8'
+    );
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      insert user;
+    }
+    return user;
+  }
+
+  private static Approval_Request__c approveAs(User user, Id requestId) {
+    System.runAs(user) {
+      return ApprovalService.approve(requestId);
+    }
+    return null;
+  }
+
+  private static Approval_Request__c rejectAs(User user, Id requestId) {
+    System.runAs(user) {
+      return ApprovalService.reject(requestId);
+    }
+    return null;
   }
 
   private static Approval_Request__c pending(Decimal freeMonths, String level) {
@@ -141,7 +228,7 @@ private class ApprovalServiceTest {
     String status,
     String commitments
   ) {
-    Approval_Request__c decided = ApprovalService.approve(request.Id);
+    Approval_Request__c decided = approveAs(approver, request.Id);
     Assert.areEqual(status, decided.Status__c, row);
     Assert.areEqual(
       status == 'INVALIDATED',

@@ -13,6 +13,8 @@ public with sharing class PolicyEngine {
   public static final String COUNTER = 'COUNTER';
   public static final String REJECT = 'REJECT';
 
+  public static final String NOT_FOUND_REASON = 'No such quote was found for this account.';
+
   private static final List<String> LENIENT_TO_STRICT = new List<String>{
     AUTO_APPROVE,
     NEEDS_APPROVAL,
@@ -111,12 +113,26 @@ public with sharing class PolicyEngine {
   public static Result quoteNotFound(Request request) {
     Result result = new Result();
     result.terms = requestedTerms(request);
-    rejectAll(
-      result.terms,
-      'QUOTE_NOT_FOUND',
-      'No such quote was found for this account.'
-    );
+    rejectAll(result.terms, 'QUOTE_NOT_FOUND', NOT_FOUND_REASON);
     return summarize(result);
+  }
+
+  /**
+   * Names of the rules that apply to the quote, or blank if policy cannot
+   * decide it. They change exactly when the account tier, the deal size band,
+   * or the set of product families changes.
+   */
+  public static String matchingRuleNames(Context context) {
+    return joinNames(matchingRules(context));
+  }
+
+  private static String joinNames(List<Pricing_Policy__mdt> rules) {
+    List<String> names = new List<String>();
+    for (Pricing_Policy__mdt rule : rules) {
+      names.add(rule.DeveloperName);
+    }
+    names.sort();
+    return String.join(names, ';');
   }
 
   private static void decideOpenTerms(
@@ -147,12 +163,7 @@ public with sharing class PolicyEngine {
       return;
     }
 
-    List<String> ruleNames = new List<String>();
-    for (Pricing_Policy__mdt rule : rules) {
-      ruleNames.add(rule.DeveloperName);
-    }
-    ruleNames.sort();
-    result.policyRule = String.join(ruleNames, ';');
+    result.policyRule = joinNames(rules);
     // The approver depends on the deal size only, so all matching rules agree.
     result.approverLevel = rules[0].Approver_Level__c;
     result.commitmentExpiry = context.currentDate.addDays(OFFER_VALID_DAYS);

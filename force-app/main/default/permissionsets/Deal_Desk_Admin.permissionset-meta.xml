@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>Lets administrators read and edit the deal desk objects and fields.</description>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>Approve_Deal_Requests</name>
+    </customPermissions>
+    <description>Lets administrators read and edit the deal desk objects and fields, and decide approval requests.</description>
     <fieldPermissions>
         <editable>true</editable>
         <field>Account.Tier__c</field>

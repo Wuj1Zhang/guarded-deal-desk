@@ -21,7 +21,7 @@ public with sharing class QuoteContext {
       WITH SYSTEM_MODE
     ];
     this.commitments = [
-      SELECT Type__c, Value__c, Status__c, Expires_On__c
+      SELECT Type__c, Value__c, Status__c, Expires_On__c, Policy_Rule__c
       FROM Commitment__c
       WHERE Quote__c = :quote.Id AND Status__c IN ('OFFERED', 'ACCEPTED')
       WITH SYSTEM_MODE

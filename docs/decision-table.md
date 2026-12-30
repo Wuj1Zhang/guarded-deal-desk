@@ -40,6 +40,11 @@ the new `PENDING` request.
 | B5 | Enterprise | Software and Services | 100,000 | 12% | NEEDS_APPROVAL, ABOVE_AUTO_LIMIT | 5% | 12%, SALES_DIRECTOR |
 | B6 | Enterprise | Software and Services | 100,000 | 12.01% | COUNTER at 5%, ABOVE_APPROVAL_LIMIT | 5% | - |
 
+B7 uses rules that are not in the policy table, because there the Services rule
+always has both lower limits. With Software at 10% auto and 15% with approval,
+and Services at 5% auto and 20% with approval, a mixed quote gets 5% auto and
+15% with approval.
+
 ## C. Payment terms
 
 | Row | Tier | Amount | Request | Result | Commitments | Approval |
@@ -88,6 +93,7 @@ Enterprise, amount 20,000.
 | F6 | OFFERED 18%, expired yesterday | 18% | NEEDS_APPROVAL, ABOVE_AUTO_LIMIT | 10%; the 18% becomes EXPIRED | 18%, SALES_MANAGER |
 | F7 | OFFERED 18%, expires today | 18% | AUTO_APPROVE, COVERED_BY_COMMITMENT | none | - |
 | F8 | ACCEPTED 8% | 10% | AUTO_APPROVE, WITHIN_AUTO_LIMIT | 10%; the 8% stays ACCEPTED until the 10% is accepted, then becomes REVOKED | - |
+| F9 | OFFERED 45 days | 10% | AUTO_APPROVE, WITHIN_AUTO_LIMIT | 10%; the 45 days stay OFFERED | - |
 
 ## G. Requests when an approval request is pending
 
@@ -116,7 +122,8 @@ SALES_MANAGER, unless the row says otherwise.
 | H5 | The request also has 1 month; a Services line was added, same total amount; approve | INVALIDATED with a reason | none, for either term |
 | H6 | Nothing changed; reject | REJECTED | none; the 10% stays |
 | H7 | The request is already APPROVED; approve or reject | error, unchanged | none |
-| H8 | The amount grew to 60,000 and the request was for SALES_DIRECTOR; approve | APPROVED | 18%, linked to the request |
+| H8 | The caller does not have the approval permission; approve or reject | error, unchanged | none; the 10% stays |
+| H9 | The amount grew to 60,000 and the request was for SALES_DIRECTOR; approve | APPROVED | 18%, linked to the request |
 
 ## I. No decision possible, and expiry dates
 
@@ -152,6 +159,17 @@ writes no records, not even a decision log.
 | --- | --- | --- |
 | K1 | OFFERED 10%, valid | ACCEPTED; every quote line gets a 10% discount |
 | K2 | OFFERED 45 days, valid | ACCEPTED; the quote does not change |
-| K3 | OFFERED 10%, expired yesterday | error, unchanged |
-| K4 | REVOKED 10% | error, unchanged |
+| K3 | OFFERED 10% that expired yesterday, or REVOKED 10% | error, unchanged |
+| K4 | OFFERED 10%, valid, but the account tier, the deal size band, or the set of product families is no longer the one it was created for | not accepted; the 10% becomes REVOKED and the request has to be evaluated again; the quote does not change |
 | K5 | OFFERED 12%, valid, while 10% is ACCEPTED | 12% ACCEPTED, 10% REVOKED; every quote line gets 12% |
+
+## L. Other accounts
+
+The quote or commitment belongs to another account. The answer is the same as
+in I8: QUOTE_NOT_FOUND, no quote data, and no difference from a missing record.
+
+| Row | Action |
+| --- | --- |
+| L1 | Accept a commitment |
+| L2 | Check the approval status |
+| L3 | Get the quote context |

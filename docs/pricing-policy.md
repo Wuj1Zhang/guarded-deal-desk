@@ -22,3 +22,6 @@ industry benchmarks.
   free month costs relatively more on a shorter contract and less on a longer one.
 - **USD only.** Deal size bands are compared with `Quote.Subtotal` as a plain
   number. There is no currency conversion.
+- **Approvers are not tiered.** A request stores the level that should decide it,
+  but one permission covers every level. Anyone who has it can approve any
+  request.

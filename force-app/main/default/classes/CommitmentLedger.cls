@@ -48,25 +48,37 @@ public with sharing class CommitmentLedger {
     upsert as system changes;
   }
 
-  /** Accepts a valid offer. An accepted discount is applied to every line. */
+  /**
+   * Accepts a valid offer. An accepted discount is applied to every line.
+   * If the deal has changed so that other rules apply, the returned commitment
+   * is REVOKED instead, and the request has to be evaluated again.
+   */
   public static Commitment__c accept(Id accountId, Id commitmentId) {
-    Commitment__c accepted;
     QuoteContext context = contextOf(commitmentId);
-    if (context != null && context.belongsTo(accountId)) {
-      for (Commitment__c commitment : context.commitments) {
-        if (
-          commitment.Id == commitmentId &&
-          commitment.Status__c == 'OFFERED' &&
-          !QuoteContext.isExpiredOffer(commitment)
-        ) {
-          accepted = commitment;
-        }
+    if (context == null || !context.belongsTo(accountId)) {
+      throw new CommitmentException(PolicyEngine.NOT_FOUND_REASON);
+    }
+    Commitment__c accepted;
+    for (Commitment__c commitment : context.commitments) {
+      if (
+        commitment.Id == commitmentId &&
+        commitment.Status__c == 'OFFERED' &&
+        !QuoteContext.isExpiredOffer(commitment)
+      ) {
+        accepted = commitment;
       }
     }
     if (accepted == null) {
-      throw new CommitmentException(
-        'No valid offer with this id was found for this account.'
-      );
+      throw new CommitmentException('This offer is no longer available.');
+    }
+    if (
+      accepted.Policy_Rule__c !=
+      PolicyEngine.matchingRuleNames(context.policyContext())
+    ) {
+      accepted.Status__c = 'REVOKED';
+      update as system accepted;
+      publish('COMMITMENT_REVOKED', context, accepted);
+      return accepted;
     }
 
     List<Commitment__c> changes = new List<Commitment__c>{ accepted };
@@ -88,12 +100,20 @@ public with sharing class CommitmentLedger {
       }
       update as system context.lines;
     }
+    publish('COMMITMENT_ACCEPTED', context, accepted);
+    return accepted;
+  }
+
+  private static void publish(
+    String eventType,
+    QuoteContext context,
+    Commitment__c commitment
+  ) {
     DealEvents.publish(
       context.quote.Id,
-      'COMMITMENT_ACCEPTED',
-      accepted.Type__c + ' ' + accepted.Value__c
+      eventType,
+      commitment.Type__c + ' ' + commitment.Value__c
     );
-    return accepted;
   }
 
   private static QuoteContext contextOf(Id commitmentId) {
