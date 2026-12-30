@@ -4,6 +4,17 @@ export function requireEnv(name: string): string {
   return value;
 }
 
+export class HttpError extends Error {
+  readonly status: number;
+  readonly body: string;
+
+  constructor(label: string, status: number, body: string) {
+    super(`${label} failed: HTTP ${status} ${body}`);
+    this.status = status;
+    this.body = body;
+  }
+}
+
 /** Throws on a network error, a timeout, or a status outside 200 to 299. */
 export async function requestJson<T>(
   label: string,
@@ -23,7 +34,7 @@ export async function requestJson<T>(
     throw new Error(`${label} failed: ${String(error)}`, { cause: error });
   }
   if (!response.ok) {
-    throw new Error(`${label} failed: HTTP ${response.status} ${body}`);
+    throw new HttpError(label, response.status, body);
   }
   return (body ? JSON.parse(body) : {}) as T;
 }

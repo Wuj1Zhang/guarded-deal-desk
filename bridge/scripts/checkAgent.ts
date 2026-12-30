@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 
 import { AgentSession } from "../src/agentApi.ts";
 import { requireEnv } from "../src/http.ts";
-import { connect, query } from "../src/salesforce.ts";
+import { createLogin, query } from "../src/salesforce.ts";
 
 const QUOTE_NAME = "Synthetic Quote 30";
 const MESSAGES = [
@@ -18,7 +18,8 @@ const MESSAGES = [
   "Has the 18% been approved yet?",
 ];
 
-const org = await connect();
+const getOrg = createLogin();
+const org = await getOrg();
 const [quote] = await query<{
   Id: string;
   Opportunity: { AccountId: string };
@@ -39,7 +40,7 @@ const readCommitments = async () =>
 assert.deepEqual(await readCommitments(), [], "The quote was already used.");
 
 const session = await AgentSession.start(
-  org,
+  getOrg,
   requireEnv("SALESFORCE_AGENT_ID"),
   {
     accountId: quote.Opportunity.AccountId,

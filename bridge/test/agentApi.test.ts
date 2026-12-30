@@ -7,7 +7,10 @@ import { afterEach, mock, test } from "node:test";
 import { AgentSession } from "../src/agentApi.ts";
 import { GenerationLimiter } from "../src/limiter.ts";
 
-const org = { myDomainUrl: "https://example.my.salesforce.com", token: "t" };
+const getOrg = async () => ({
+  myDomainUrl: "https://example.my.salesforce.com",
+  token: "t",
+});
 const deal = { accountId: "001A", quoteId: "0Q0A", runId: "run-1" };
 
 function newLimiter(limit = 120): GenerationLimiter {
@@ -35,7 +38,7 @@ afterEach(() => mock.restoreAll());
 
 test("binds the deal to the session when it starts", async () => {
   const fetch = respondWith(started());
-  const session = await AgentSession.start(org, "0XxA", deal, newLimiter());
+  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter());
 
   assert.equal(session.greeting, "Hello");
   const body = bodyOf(fetch.mock.calls[0]);
@@ -53,7 +56,7 @@ test("numbers messages and joins the parts of a reply", async () => {
     Response.json({ messages: [{ message: "One" }, { message: "Two" }] }),
     Response.json({ messages: [{ message: "Three" }] }),
   );
-  const session = await AgentSession.start(org, "0XxA", deal, newLimiter());
+  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter());
 
   assert.equal(await session.send("a"), "One\nTwo");
   assert.equal(await session.send("b"), "Three");
@@ -70,7 +73,7 @@ test("an error status or an empty reply is a failure", async () => {
     new Response("busy", { status: 503 }),
     Response.json({ messages: [] }),
   );
-  const session = await AgentSession.start(org, "0XxA", deal, newLimiter());
+  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter());
 
   await assert.rejects(session.send("a"), /503.*busy/);
   await assert.rejects(session.send("a"), /no reply text/);
@@ -86,7 +89,7 @@ test("an error status or an empty reply is a failure", async () => {
 
 test("sends nothing that the hourly limit does not cover", async () => {
   const fetch = respondWith(started());
-  const session = await AgentSession.start(org, "0XxA", deal, newLimiter(4));
+  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter(4));
 
   await assert.rejects(session.send("a"), /limit/);
   assert.equal(fetch.mock.callCount(), 1);
@@ -97,7 +100,7 @@ test("a network error names the call that failed", async () => {
     throw new TypeError("fetch failed");
   });
   await assert.rejects(
-    AgentSession.start(org, "0XxA", deal, newLimiter()),
+    AgentSession.start(getOrg, "0XxA", deal, newLimiter()),
     /Start session failed: .*fetch failed/,
   );
 });

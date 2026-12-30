@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { requestJson } from "./http.ts";
 import { GenerationLimiter } from "./limiter.ts";
-import type { Org } from "./salesforce.ts";
+import { type GetOrg, jsonHeaders } from "./salesforce.ts";
 
 const API_BASE = "https://api.salesforce.com/einstein/ai-agent/v1";
 const REPLY_TIMEOUT_MS = 90_000;
@@ -25,31 +25,34 @@ interface AgentMessages {
 }
 
 export class AgentSession {
+  readonly id: string;
   readonly greeting: string;
   readonly #url: string;
-  readonly #headers: Record<string, string>;
+  readonly #getOrg: GetOrg;
   readonly #limiter: GenerationLimiter;
   #sequenceId = 0;
 
   private constructor(
-    org: Org,
+    getOrg: GetOrg,
     sessionId: string,
     greeting: string,
     limiter: GenerationLimiter,
   ) {
     this.#url = `${API_BASE}/sessions/${sessionId}`;
-    this.#headers = jsonHeaders(org);
+    this.#getOrg = getOrg;
+    this.id = sessionId;
     this.greeting = greeting;
     this.#limiter = limiter;
   }
 
   /** The deal is fixed here. The agent's LLM never sees or sets these ids. */
   static async start(
-    org: Org,
+    getOrg: GetOrg,
     agentId: string,
     deal: Deal,
     limiter = new GenerationLimiter(),
   ): Promise<AgentSession> {
+    const org = await getOrg();
     const started = await requestJson<AgentMessages & { sessionId: string }>(
       "Start session",
       `${API_BASE}/agents/${agentId}/sessions`,
@@ -70,12 +73,18 @@ export class AgentSession {
         }),
       },
     );
-    return new AgentSession(org, started.sessionId, textOf(started), limiter);
+    return new AgentSession(
+      getOrg,
+      started.sessionId,
+      textOf(started),
+      limiter,
+    );
   }
 
   /**
-   * Waits for the hourly limit first. After a failure the agent may still have
-   * run its actions, so do not send the same message again without checking.
+   * Throws LimitReachedError, without sending, if the hourly limit is used up.
+   * After any other failure the agent may still have run its actions, so do not
+   * send the same message again without checking.
    */
   async send(text: string): Promise<string> {
     await this.#limiter.reserve(GENERATIONS_PER_TURN);
@@ -85,7 +94,7 @@ export class AgentSession {
       `${this.#url}/messages`,
       {
         method: "POST",
-        headers: this.#headers,
+        headers: jsonHeaders(await this.#getOrg()),
         body: JSON.stringify({
           message: { sequenceId: this.#sequenceId, type: "Text", text },
         }),
@@ -102,16 +111,12 @@ export class AgentSession {
   async end(): Promise<void> {
     await requestJson("End session", this.#url, {
       method: "DELETE",
-      headers: { ...this.#headers, "x-session-end-reason": "UserRequest" },
+      headers: {
+        ...jsonHeaders(await this.#getOrg()),
+        "x-session-end-reason": "UserRequest",
+      },
     });
   }
-}
-
-function jsonHeaders(org: Org): Record<string, string> {
-  return {
-    Authorization: `Bearer ${org.token}`,
-    "Content-Type": "application/json",
-  };
 }
 
 function textOf({ messages = [] }: AgentMessages): string {

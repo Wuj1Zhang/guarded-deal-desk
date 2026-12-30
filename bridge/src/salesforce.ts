@@ -1,10 +1,24 @@
 import { requestJson, requireEnv } from "./http.ts";
 
 const API_PATH = "/services/data/v68.0";
+const RENEW_BEFORE_EXPIRY_MS = 5 * 60_000;
 
 export interface Org {
   myDomainUrl: string;
   token: string;
+}
+
+export type GetOrg = () => Promise<Org>;
+
+/** Reuses one login until shortly before its token expires. */
+export function createLogin(): GetOrg {
+  let org: Org | undefined;
+  return async () => {
+    if (!org || expiryOf(org.token) - Date.now() < RENEW_BEFORE_EXPIRY_MS) {
+      org = await connect();
+    }
+    return org;
+  };
 }
 
 /** Logs in with the client credentials flow of the External Client App. */
@@ -40,4 +54,29 @@ export async function query<T>(org: Org, soql: string): Promise<T[]> {
     headers: { Authorization: `Bearer ${org.token}` },
   });
   return records;
+}
+
+/** Inserts one record. */
+export async function insert(
+  org: Org,
+  object: string,
+  fields: Record<string, unknown>,
+): Promise<void> {
+  await requestJson(
+    `Insert ${object}`,
+    new URL(`${API_PATH}/sobjects/${object}`, org.myDomainUrl),
+    { method: "POST", headers: jsonHeaders(org), body: JSON.stringify(fields) },
+  );
+}
+
+export function jsonHeaders(org: Org): Record<string, string> {
+  return {
+    Authorization: `Bearer ${org.token}`,
+    "Content-Type": "application/json",
+  };
+}
+
+function expiryOf(token: string): number {
+  const claims = Buffer.from(token.split(".")[1] ?? "", "base64url").toString();
+  return (JSON.parse(claims) as { exp: number }).exp * 1000;
 }

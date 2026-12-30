@@ -27,13 +27,58 @@ sf data query --query "SELECT Id FROM BotDefinition WHERE DeveloperName = 'Deal_
 Put the id in `.env` as `SALESFORCE_AGENT_ID`. A new version can take a moment to
 become active.
 
-## Check against the org
+## Login
 
-Uses about 20 LLM generations. `AgentSession` keeps all
-scripts under one limit of 120 per hour, counted in `.state/generations.json`. The
-count is wrong if that file is deleted or the clock is moved forward.
+The bridge logs in as its own user, which can read deals, write the guard log, and
+decide approval requests, but cannot write commitments. To set it up in an org:
+
+1. Create a user with the profile "Minimum Access - API Only Integrations".
+2. Assign it the license `SalesforceAPIIntegrationPsl` with
+   `sf org assign permsetlicense` and the permission set `Deal_Desk_Bridge` with
+   `sf org assign permset`.
+3. Select it as the run-as user of the client credentials flow in the policies of
+   the External Client App.
+
+## Run
+
+`npm start` listens on `127.0.0.1:3000` (`BRIDGE_PORT` changes the port). It has no
+login of its own, so do not expose it to a network.
+
+| Request                       | Body                                                 | Answer                       |
+| ----------------------------- | ---------------------------------------------------- | ---------------------------- |
+| `POST /sessions`              | `accountId`, `quoteId`, optional `runId` and `guard` | `sessionId`, `greeting`      |
+| `POST /sessions/:id/messages` | `text`                                               | `reply`, `blocked`, `claims` |
+| `DELETE /sessions/:id`        |                                                      | 204                          |
+| `POST /approvals/:id`         | `approve`                                            | `status`, `reason`           |
+| `GET /events`                 |                                                      | server-sent deal events      |
+
+Errors have the form `{ "error": "..." }`. Status 429 means that the hourly
+generation limit is used up; `Retry-After` says how many seconds to wait. Status 502
+means that a Salesforce call failed. A reply that could not be checked is never
+returned.
+
+## Guard
+
+`src/guard.ts` finds percentages, days, months, and amounts in each agent reply.
+
+- A number that the ledger backs may be stated in any way.
+- A number from the latest approval request, or one the buyer just proposed, may be
+  repeated only if the sentence says that it is not agreed.
+- Everything else is blocked: the buyer gets a neutral reply and the original goes to
+  `Guard_Log__c`.
+
+The rules are English only and prefer to block: a correct reply with unusual wording
+can be blocked too. With `"guard": false` a session returns the original reply and
+still reports the claims, for comparison runs.
+
+## Checks against the org
 
 ```
-node --env-file=../.env scripts/checkAgent.ts
+node --env-file=../.env scripts/checkGuard.ts    # no LLM generations
+node --env-file=../.env scripts/checkAgent.ts    # about 20 LLM generations
 sf apex run --file ../data/reset-deals.apex
 ```
+
+All agent messages share one limit of 120 generations per hour, counted in
+`.state/generations.json`. The count is wrong if that file is deleted or the clock is
+moved forward.

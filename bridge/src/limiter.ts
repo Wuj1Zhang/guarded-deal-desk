@@ -31,6 +31,16 @@ interface Reservation {
 
 class LimiterBusyError extends Error {}
 
+export class LimitReachedError extends Error {
+  readonly retryAfterSeconds: number;
+
+  constructor(waitMs: number) {
+    const seconds = Math.ceil(waitMs / 1000);
+    super(`The hourly generation limit is reached. Retry in ${seconds} s.`);
+    this.retryAfterSeconds = seconds;
+  }
+}
+
 /** Counts LLM generations in a sliding hour. The file is shared by processes. */
 export class GenerationLimiter {
   readonly #file: string;
@@ -74,20 +84,15 @@ export class GenerationLimiter {
     }
   }
 
-  /** Waits until the reservation fits. */
+  /** Throws LimitReachedError if the reservation does not fit now. */
   async reserve(count: number): Promise<void> {
-    let collisions = 0;
-    for (;;) {
+    for (let attempt = 1; ; attempt += 1) {
       try {
         const waitMs = this.tryReserve(count);
-        if (waitMs === 0) return;
-        const minutes = Math.ceil(waitMs / 60_000);
-        console.error(`Generation limit reached, waiting ${minutes} min`);
-        await sleep(waitMs);
+        if (waitMs > 0) throw new LimitReachedError(waitMs);
+        return;
       } catch (error) {
-        collisions += 1;
-        if (!(error instanceof LimiterBusyError) || collisions > 20)
-          throw error;
+        if (!(error instanceof LimiterBusyError) || attempt > 20) throw error;
         await sleep(50);
       }
     }
