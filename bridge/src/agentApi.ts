@@ -12,13 +12,7 @@ const REPLY_TIMEOUT_MS = 90_000;
  * showed 4 for a turn with one action and 5 when it also changed subagent,
  * counting the two built-in response checks.
  */
-const GENERATIONS_PER_TURN = 5;
-
-export interface Deal {
-  accountId: string;
-  quoteId: string;
-  runId: string;
-}
+export const GENERATIONS_PER_TURN = 5;
 
 interface AgentMessages {
   messages?: { message?: string }[];
@@ -45,11 +39,11 @@ export class AgentSession {
     this.#limiter = limiter;
   }
 
-  /** The deal is fixed here. The agent's LLM never sees or sets these ids. */
+  /** The variables are fixed here. The agent's LLM cannot change them. */
   static async start(
     getOrg: GetOrg,
     agentId: string,
-    deal: Deal,
+    variables: Record<string, string>,
     limiter = new GenerationLimiter(),
   ): Promise<AgentSession> {
     const org = await getOrg();
@@ -65,11 +59,11 @@ export class AgentSession {
           streamingCapabilities: { chunkTypes: ["Text"] },
           // Run as the agent's own user, not as the user behind the token.
           bypassUser: true,
-          variables: [
-            { name: "account_id", type: "Text", value: deal.accountId },
-            { name: "quote_id", type: "Text", value: deal.quoteId },
-            { name: "run_id", type: "Text", value: deal.runId },
-          ],
+          variables: Object.entries(variables).map(([name, value]) => ({
+            name,
+            type: "Text",
+            value,
+          })),
         }),
       },
     );

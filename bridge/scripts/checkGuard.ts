@@ -37,6 +37,7 @@ const server = createBridge({
     send: async () => PROMISE,
     end: async () => {},
   }),
+  availableMessages: () => 0,
   events,
 }).listen(0, "127.0.0.1");
 await once(server, "listening");

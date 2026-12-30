@@ -1,10 +1,13 @@
-import type { Deal } from "./agentApi.ts";
 import type { Claim, Facts } from "./guard.ts";
 import { HttpError, requestJson } from "./http.ts";
 import { type GetOrg, insert, jsonHeaders } from "./salesforce.ts";
 
 const REST_PATH = "/services/apexrest/deal-desk";
 const MAX_CLAIMS_LENGTH = 5000;
+
+export interface QuoteFacts extends Facts {
+  quoteName: string;
+}
 
 export interface BlockedReply {
   quoteId: string;
@@ -29,7 +32,7 @@ export class DealDesk {
   }
 
   /** Returns null if the account has no such quote. */
-  async facts({ accountId, quoteId }: Omit<Deal, "runId">) {
+  async facts(accountId: string, quoteId: string): Promise<QuoteFacts | null> {
     const org = await this.#getOrg();
     const url = new URL(
       `${REST_PATH}/facts/${encodeURIComponent(quoteId)}`,
@@ -37,7 +40,7 @@ export class DealDesk {
     );
     url.searchParams.set("accountId", accountId);
     try {
-      return await requestJson<Facts>("Read quote facts", url, {
+      return await requestJson<QuoteFacts>("Read quote facts", url, {
         headers: jsonHeaders(org),
       });
     } catch (error) {

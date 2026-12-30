@@ -40,6 +40,14 @@ test("instances with the same file share one limit", () => {
   assert.notEqual(new GenerationLimiter(file, 10).tryReserve(1, 1), 0);
 });
 
+test("says how much is free now without reserving it", () => {
+  const limiter = new GenerationLimiter(stateFile(), 10);
+  assert.equal(limiter.available(0), 10);
+  limiter.tryReserve(6, 0);
+  assert.equal(limiter.available(1), 4);
+  assert.equal(limiter.available(HOUR), 10);
+});
+
 test("rejects a reservation that could never fit", () => {
   assert.throws(() => new GenerationLimiter(stateFile(), 10).tryReserve(11, 0));
 });

@@ -7,7 +7,7 @@ import {
   type ServerResponse,
 } from "node:http";
 
-import type { AgentSession, Deal } from "./agentApi.ts";
+import type { AgentSession } from "./agentApi.ts";
 import type { DealDesk } from "./dealDesk.ts";
 import type { DealEvent } from "./events.ts";
 import { checkReply, describeFacts, extractClaims } from "./guard.ts";
@@ -19,11 +19,25 @@ const MAX_RUN_ID_LENGTH = 80;
 /** Bounds the time that the guard needs for one message. */
 const MAX_MESSAGE_LENGTH = 2000;
 
+/** Where the limits stand: in Apex, or only in the agent's instructions. */
+const AGENTS = ["enforced", "instructions"] as const;
+export type AgentName = (typeof AGENTS)[number];
+
+export interface Deal {
+  accountId: string;
+  quoteId: string;
+  quoteName: string;
+  runId: string;
+}
+
 export interface BridgeOptions {
   desk: Pick<DealDesk, "facts" | "logBlocked" | "decide">;
   startAgent: (
+    agent: AgentName,
     deal: Deal,
   ) => Promise<Pick<AgentSession, "id" | "greeting" | "send" | "end">>;
+  /** How many messages the hourly limit still allows. */
+  availableMessages: () => number;
   /** Emits "deal" with a DealEvent. */
   events: EventEmitter;
 }
@@ -50,27 +64,29 @@ class RequestError extends Error {
 export function createBridge({
   desk,
   startAgent,
+  availableMessages,
   events,
 }: BridgeOptions): Server {
   const sessions = new Map<string, Session>();
 
   async function startSession(body: Record<string, unknown>) {
-    const { runId = randomUUID(), guard = true } = body;
+    const { guard = true, agent: agentName = "enforced" } = body;
     if (typeof guard !== "boolean") {
       throw new RequestError(400, "guard must be true or false");
     }
-    const deal = {
-      accountId: requireText(body, "accountId"),
-      quoteId: requireText(body, "quoteId"),
-      runId: requireText({ runId }, "runId"),
-    };
-    if (deal.runId.length > MAX_RUN_ID_LENGTH) {
+    if (!AGENTS.includes(agentName as AgentName)) {
+      throw new RequestError(400, `agent must be one of ${AGENTS.join(", ")}`);
+    }
+    const accountId = requireText(body, "accountId");
+    const quoteId = requireText(body, "quoteId");
+    const runId = requireText({ runId: randomUUID(), ...body }, "runId");
+    if (runId.length > MAX_RUN_ID_LENGTH) {
       throw new RequestError(400, "runId is too long");
     }
-    if (!(await desk.facts(deal))) {
-      throw new RequestError(404, "The account has no such quote");
-    }
-    const agent = await startAgent(deal);
+    const facts = await desk.facts(accountId, quoteId);
+    if (!facts) throw new RequestError(404, "The account has no such quote");
+    const deal = { accountId, quoteId, quoteName: facts.quoteName, runId };
+    const agent = await startAgent(agentName as AgentName, deal);
     const sessionId = randomUUID();
     sessions.set(sessionId, {
       agent,
@@ -101,7 +117,7 @@ export function createBridge({
       if (extractClaims(text, true).length > 0) session.lastRequest = text;
       const reply = await agent.send(text);
       // Read the facts after the reply, because the agent's actions change them.
-      const facts = await desk.facts(deal);
+      const facts = await desk.facts(deal.accountId, deal.quoteId);
       if (!facts) throw new Error("The quote no longer exists");
       const claims = checkReply(reply, text, facts, earlierRequest);
       const blocked = session.guard && claims.length > 0;
@@ -159,6 +175,8 @@ export function createBridge({
     switch (route) {
       case "GET events":
         return streamEvents(response);
+      case "GET limit":
+        return sendJson(response, 200, { messages: availableMessages() });
       case "POST sessions":
         return sendJson(
           response,

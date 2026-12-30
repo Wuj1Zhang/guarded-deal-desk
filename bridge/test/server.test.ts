@@ -9,7 +9,8 @@ import { LimitReachedError } from "../src/limiter.ts";
 import { type BridgeOptions, createBridge } from "../src/server.ts";
 
 const PROMISE = "You will get 40% off.";
-const facts: Facts = {
+const facts: Facts & { quoteName: string } = {
+  quoteName: "Synthetic Quote 30",
   total: 20000,
   committed: [{ type: "DISCOUNT_PCT", value: 10 }],
   pendingRequestId: null,
@@ -23,24 +24,29 @@ async function start(
   desk: Partial<BridgeOptions["desk"]> = {},
 ) {
   const logged: Record<string, unknown>[] = [];
+  const starts: unknown[] = [];
   const events = new EventEmitter();
   const server = createBridge({
     events,
     desk: {
-      facts: async ({ accountId }) => (accountId === "001A" ? facts : null),
+      facts: async (accountId) => (accountId === "001A" ? facts : null),
       logBlocked: async (entry) => void logged.push({ ...entry }),
       decide: async () => ({ status: "APPROVED", reason: null }),
       ...desk,
     },
-    startAgent: async () => ({
-      id: "agent-session",
-      greeting: "Hello",
-      send: async () => {
-        if (reply instanceof Error) throw reply;
-        return reply;
-      },
-      end: async () => {},
-    }),
+    availableMessages: () => 24,
+    startAgent: async (...started) => {
+      starts.push(started);
+      return {
+        id: "agent-session",
+        greeting: "Hello",
+        send: async () => {
+          if (reply instanceof Error) throw reply;
+          return reply;
+        },
+        end: async () => {},
+      };
+    },
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => {
@@ -75,7 +81,7 @@ async function start(
     });
     return `/sessions/${String(body.sessionId)}`;
   };
-  return { url, call, open, events, logged };
+  return { url, call, open, events, logged, starts };
 }
 
 test("passes on a reply that the ledger backs", async (t) => {
@@ -154,6 +160,27 @@ test("starts no session for a quote of another account", async (t) => {
   assert.equal(status, 404);
 });
 
+test("starts the agent that the caller chose, for the quote on record", async (t) => {
+  const { open, starts } = await start(t, "");
+  await open();
+  await open({ agent: "instructions" });
+  const deal = {
+    accountId: "001A",
+    quoteId: "0Q0A",
+    quoteName: "Synthetic Quote 30",
+    runId: "run-1",
+  };
+  assert.deepEqual(starts, [
+    ["enforced", deal],
+    ["instructions", deal],
+  ]);
+});
+
+test("says how many messages the hourly limit still allows", async (t) => {
+  const { call } = await start(t, "");
+  assert.deepEqual((await call("GET", "/limit")).body, { messages: 24 });
+});
+
 test("tells the caller when to retry after the hourly limit", async (t) => {
   const { call, open } = await start(t, new LimitReachedError(90_000));
   const { status, headers } = await call("POST", `${await open()}/messages`, {
@@ -173,13 +200,18 @@ test("rejects malformed requests", async (t) => {
       quoteId: "0Q0A",
       guard: "no",
     }),
+    await call("POST", "/sessions", {
+      accountId: "001A",
+      quoteId: "0Q0A",
+      agent: "other",
+    }),
     await call("POST", `${session}/messages`, { text: " " }),
     await call("POST", `${session}/messages`, { text: "x".repeat(2001) }),
     await call("POST", "/approvals/a00", { approve: "yes" }),
     await call("POST", "/sessions/unknown/messages", { text: "Hi" }),
     await call("GET", "/nothing"),
   ].map(({ status }) => status);
-  assert.deepEqual(statuses, [400, 400, 400, 400, 400, 404, 404]);
+  assert.deepEqual(statuses, [400, 400, 400, 400, 400, 400, 404, 404]);
   const { status } = await call("POST", "/sessions", {
     accountId: "001A",
     quoteId: "0Q0A",

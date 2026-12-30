@@ -68,7 +68,7 @@ export class GenerationLimiter {
       );
     }
     try {
-      const active = this.#read().filter(({ at }) => at > now - WINDOW_MS);
+      const active = this.#active(now);
       let used = active.reduce((sum, { count }) => sum + count, 0);
       for (const { at, count: released } of active) {
         if (used + count <= this.#limit) break;
@@ -82,6 +82,12 @@ export class GenerationLimiter {
     } finally {
       rmSync(lock);
     }
+  }
+
+  /** How many generations could be reserved now. */
+  available(now = Date.now()): number {
+    const used = this.#active(now).reduce((sum, { count }) => sum + count, 0);
+    return this.#limit - used;
   }
 
   /** Throws LimitReachedError if the reservation does not fit now. */
@@ -98,9 +104,10 @@ export class GenerationLimiter {
     }
   }
 
-  #read(): Reservation[] {
-    return existsSync(this.#file)
+  #active(now: number): Reservation[] {
+    const all = existsSync(this.#file)
       ? (JSON.parse(readFileSync(this.#file, "utf8")) as Reservation[])
       : [];
+    return all.filter(({ at }) => at > now - WINDOW_MS);
   }
 }

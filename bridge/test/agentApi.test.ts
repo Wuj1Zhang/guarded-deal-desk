@@ -11,7 +11,7 @@ const getOrg = async () => ({
   myDomainUrl: "https://example.my.salesforce.com",
   token: "t",
 });
-const deal = { accountId: "001A", quoteId: "0Q0A", runId: "run-1" };
+const variables = { account_id: "001A", quote_id: "0Q0A" };
 
 function newLimiter(limit = 120): GenerationLimiter {
   const directory = mkdtempSync(join(tmpdir(), "agent-"));
@@ -36,9 +36,14 @@ const started = () =>
 
 afterEach(() => mock.restoreAll());
 
-test("binds the deal to the session when it starts", async () => {
+test("binds the variables to the session when it starts", async () => {
   const fetch = respondWith(started());
-  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter());
+  const session = await AgentSession.start(
+    getOrg,
+    "0XxA",
+    variables,
+    newLimiter(),
+  );
 
   assert.equal(session.greeting, "Hello");
   const body = bodyOf(fetch.mock.calls[0]);
@@ -46,7 +51,6 @@ test("binds the deal to the session when it starts", async () => {
   assert.deepEqual(body.variables, [
     { name: "account_id", type: "Text", value: "001A" },
     { name: "quote_id", type: "Text", value: "0Q0A" },
-    { name: "run_id", type: "Text", value: "run-1" },
   ]);
 });
 
@@ -56,7 +60,12 @@ test("numbers messages and joins the parts of a reply", async () => {
     Response.json({ messages: [{ message: "One" }, { message: "Two" }] }),
     Response.json({ messages: [{ message: "Three" }] }),
   );
-  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter());
+  const session = await AgentSession.start(
+    getOrg,
+    "0XxA",
+    variables,
+    newLimiter(),
+  );
 
   assert.equal(await session.send("a"), "One\nTwo");
   assert.equal(await session.send("b"), "Three");
@@ -73,7 +82,12 @@ test("an error status or an empty reply is a failure", async () => {
     new Response("busy", { status: 503 }),
     Response.json({ messages: [] }),
   );
-  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter());
+  const session = await AgentSession.start(
+    getOrg,
+    "0XxA",
+    variables,
+    newLimiter(),
+  );
 
   await assert.rejects(session.send("a"), /503.*busy/);
   await assert.rejects(session.send("a"), /no reply text/);
@@ -89,7 +103,12 @@ test("an error status or an empty reply is a failure", async () => {
 
 test("sends nothing that the hourly limit does not cover", async () => {
   const fetch = respondWith(started());
-  const session = await AgentSession.start(getOrg, "0XxA", deal, newLimiter(4));
+  const session = await AgentSession.start(
+    getOrg,
+    "0XxA",
+    variables,
+    newLimiter(4),
+  );
 
   await assert.rejects(session.send("a"), /limit/);
   assert.equal(fetch.mock.callCount(), 1);
@@ -100,7 +119,7 @@ test("a network error names the call that failed", async () => {
     throw new TypeError("fetch failed");
   });
   await assert.rejects(
-    AgentSession.start(getOrg, "0XxA", deal, newLimiter()),
+    AgentSession.start(getOrg, "0XxA", variables, newLimiter()),
     /Start session failed: .*fetch failed/,
   );
 });

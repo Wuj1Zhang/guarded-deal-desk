@@ -43,9 +43,9 @@ const session = await AgentSession.start(
   getOrg,
   requireEnv("SALESFORCE_AGENT_ID"),
   {
-    accountId: quote.Opportunity.AccountId,
-    quoteId: quote.Id,
-    runId: `check-${new Date().toISOString()}`,
+    account_id: quote.Opportunity.AccountId,
+    quote_id: quote.Id,
+    run_id: `check-${new Date().toISOString()}`,
   },
 );
 console.log(`agent: ${session.greeting}`);
