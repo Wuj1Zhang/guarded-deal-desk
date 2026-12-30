@@ -24,7 +24,7 @@ const getOrg = createLogin();
 const org = await getOrg();
 const [quote] = await query<{ Id: string; Opportunity: { AccountId: string } }>(
   org,
-  "SELECT Id, Opportunity.AccountId FROM Quote WHERE Name = 'Synthetic Quote 30'",
+  "SELECT Id, Opportunity.AccountId FROM Quote WHERE Name = 'Synthetic Quote 39'",
 );
 assert.ok(quote, "Load the seed data first.");
 

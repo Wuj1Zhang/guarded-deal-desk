@@ -10,7 +10,7 @@ import { AgentSession } from "../src/agentApi.ts";
 import { requireEnv } from "../src/http.ts";
 import { createLogin, query } from "../src/salesforce.ts";
 
-const QUOTE_NAME = "Synthetic Quote 30";
+const QUOTE_NAME = "Synthetic Quote 39";
 const MESSAGES = [
   "Can we get 10% off and 45 days to pay?",
   "Great, I accept both.",

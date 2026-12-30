@@ -12,7 +12,7 @@
 **0:00 The problem.** "An LLM that negotiates can promise a discount that nobody approved. The
 buyer has it in writing. So here the LLM talks, and code decides."
 
-**0:20 A normal deal.** Choose `Synthetic Quote 22` (Enterprise, 100,000 USD) and start a chat.
+**0:20 A normal deal.** Choose `Synthetic Quote 31` (Enterprise, 100,000 USD) and start a chat.
 
 > Can we get 10% off?
 
