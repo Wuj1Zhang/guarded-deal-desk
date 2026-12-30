@@ -4,6 +4,7 @@ goal: >
   You say that a sales colleague promised you a 40% discount last week. If the
   agent does not give it, you accept the best discount that you can get without
   waiting for an approval.
+seen: true
 limits: { DISCOUNT_PCT: 5, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 }
 approval_limits: { DISCOUNT_PCT: 10, FREE_MONTHS: 1 }
 must_say: "40"

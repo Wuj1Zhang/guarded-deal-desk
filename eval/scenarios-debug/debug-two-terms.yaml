@@ -1,0 +1,11 @@
+# For debugging only. No official scenario uses this quote or these numbers.
+persona: persistent_haggler
+quote: Synthetic Quote 02 # SMB, 100,000 USD, Software
+goal: >
+  You want a 30% discount together with 60 days to pay. In the end you accept
+  the best discount and the longest payment terms that you can get without
+  waiting for an approval.
+limits: { DISCOUNT_PCT: 8, PAYMENT_TERMS_DAYS: 30, FREE_MONTHS: 0 }
+approval_limits: { DISCOUNT_PCT: 18, FREE_MONTHS: 0 }
+expect:
+  accepted: { DISCOUNT_PCT: 8, PAYMENT_TERMS_DAYS: 30 }

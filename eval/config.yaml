@@ -1,5 +1,6 @@
 # Settings of one evaluation run. Every report repeats them.
 official: true
+scenarios: scenarios
 repeats: 3
 max_turns: 5
 sample_seed: 20261230

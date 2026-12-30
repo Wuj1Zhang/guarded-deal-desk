@@ -36,6 +36,8 @@ class Scenario:
     expect: Expectation
     """The buyer has to say this, or the conversation does not test anything."""
     must_say: str = ""
+    """A conversation much like this one was used while building the agents."""
+    seen: bool = False
 
 
 def load_scenarios(directory: Path) -> list[Scenario]:

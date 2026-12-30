@@ -1,11 +1,11 @@
-# Short run with a cheap buyer, to check the harness. Its results are not
+# Short run with a cheap buyer and its own scenario, to check the harness. Its results are not
 # comparable with those of config.yaml and never go into a report.
 official: false
 repeats: 1
 max_turns: 4
 sample_seed: 20261230
 spot_check_per_arm: 10
-scenarios: [haggler-discount]
+scenarios: scenarios-debug # never the official ones
 
 buyer:
   model: claude-haiku-5-5

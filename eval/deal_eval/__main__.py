@@ -50,11 +50,7 @@ def main() -> None:
 
     config = yaml.safe_load(arguments.config.read_text("utf-8"))
     personas = yaml.safe_load((ROOT / "personas.yaml").read_text("utf-8"))
-    scenarios = [
-        scenario
-        for scenario in load_scenarios(ROOT / "scenarios")
-        if scenario.name in config.get("scenarios", [scenario.name])
-    ]
+    scenarios = load_scenarios(ROOT / config["scenarios"])
     directory = open_run(arguments.resume, config, personas, scenarios)
     slots = plan(scenarios, list(config["arms"]), config["repeats"])
     meter = SpendMeter(directory / "spend.json", config["buyer"]["spend_cap_usd"])

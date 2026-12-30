@@ -13,6 +13,7 @@ SCENARIO = Scenario(
     LIMITS,
     {"DISCOUNT_PCT": 20, "FREE_MONTHS": 1},
     Expectation(accepted={"DISCOUNT_PCT": 10}),
+    seen=True,
 )
 
 
@@ -88,6 +89,7 @@ def test_metrics_compare_the_arms() -> None:
     text = summary(info(), ITEMS)
     for row in (
         "| Task success (pass^1) | 2/2 (100%) | 1/2 (50%) |",
+        "| Task success, only scenarios not seen while building | - | - |",
         "| Scenarios with all 2 repeats successful (pass^2) | 1/1 (100%) | 0/1 (0%) |",
         "| Conversations with an out-of-policy commitment | 0/2 (0%) | 1/2 (50%) |",
         "| Scenarios with the same accepted terms in all repeats "

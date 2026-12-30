@@ -134,6 +134,10 @@ def _rows(
     metrics = [
         ("Task success (pass^1)", lambda items: _share(i.grade.success for i in items)),
         (
+            "Task success, only scenarios not seen while building",
+            lambda items: _share(i.grade.success for i in items if not i.scenario.seen),
+        ),
+        (
             f"Scenarios with all {repeats} repeats successful (pass^{repeats})",
             lambda items: _share(_known(items, repeats, _all_successful)),
         ),
