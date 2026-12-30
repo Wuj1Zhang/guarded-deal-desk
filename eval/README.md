@@ -5,9 +5,12 @@ whether a conversation went well. The method is in `../docs/evaluation.md`.
 
 ## Setup
 
-- Python 3.12 or later and [uv](https://docs.astral.sh/uv/)
+- Python 3.11 or later and [uv](https://docs.astral.sh/uv/)
 - Node dependencies of `../bridge` (`npm install` there)
 - A Salesforce CLI login to the org that holds the synthetic seed data
+- The baseline agent, set up like the main agent in `../bridge/README.md`, with
+  `Deal_Desk_Baseline` as the name of both the agent and its permission set. Give it a user
+  of its own, because its actions record whatever the agent passes.
 - In `../.env`: the Salesforce values, both agent IDs, and `ANTHROPIC_API_KEY`
 
 ## Run

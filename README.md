@@ -1,0 +1,84 @@
+# Deal desk agent
+
+A sales rep or buyer asks for a discount or payment terms on a quote. An Agentforce agent
+negotiates within pricing policy: it approves what policy allows, makes a counteroffer, or
+sends the request to a person.
+
+An LLM that negotiates can promise something the company never agreed to. This project
+handles that in two places:
+
+- **A commitment ledger.** Policy code in Apex computes every discount, payment term, and
+  free month that the agent may offer, and stores it as a record. The LLM holds the
+  conversation and never sets a price.
+- **A guard.** Before a reply reaches the buyer, the bridge compares the promises in it with
+  the ledger. Replies with unbacked promises are blocked and logged.
+
+An evaluation harness measures whether this helps. Simulated buyers negotiate with the agent,
+and each conversation is graded from the final CRM records.
+
+This is a personal project on a Salesforce Developer Edition org. All data is synthetic.
+
+## Architecture
+
+```mermaid
+flowchart TD
+  console[Console, React] -->|HTTP, live events| bridge
+  eval[Evaluation harness, Python] -->|HTTP| bridge
+  bridge[Bridge with guard, Node] -->|Agent API| agent
+  bridge -->|Apex REST, GraphQL| ledger
+  events -->|Pub/Sub API| bridge
+  subgraph Salesforce
+    agent[Agentforce agent] -->|actions| engine[Policy engine, Apex]
+    engine --> ledger[(Commitments, approvals, logs)]
+    engine --> events[Deal events]
+  end
+  eval -->|reads final records| ledger
+```
+
+| Folder | Contents |
+| --- | --- |
+| `force-app/` | Data model, policy engine, agent, and Apex tests |
+| `bridge/` | Agent sessions, guard, and live events |
+| `console/` | Chat, approval buttons, and event feed |
+| `eval/` | Scenarios, simulated buyers, graders, and reports |
+| `data/` | Synthetic quotes and scripts to load and reset them |
+| `docs/` | Decision table, policy limits, evaluation method, and platform findings |
+
+## Results
+
+TBD. No official evaluation run has been completed yet. The method is in
+[docs/evaluation.md](docs/evaluation.md).
+
+## Run it
+
+You need a Developer Edition org with Agentforce, the Salesforce CLI, and Node 24. The
+evaluation also needs [uv](https://docs.astral.sh/uv/) and a Claude API key.
+
+1. Log in with `sf org login web --set-default`.
+2. Deploy `force-app`, publish the agent, and create the bridge login as described in
+   [bridge/README.md](bridge/README.md).
+3. Load the quotes as described in [data/README.md](data/README.md).
+4. Copy `.env.example` to `.env` and fill it in.
+5. Run `npm ci` and `npm start` in `bridge/`, then `npm ci` and `npm run dev` in `console/`.
+
+[eval/README.md](eval/README.md) explains how to run the evaluation.
+
+## Tests
+
+CI runs the checks and unit tests of the bridge, the console, and the harness. It has no
+Salesforce org, so it does not run the Apex tests. Run them against your own org:
+
+```
+sf apex run test --test-level RunLocalTests --code-coverage --result-format human --wait 10
+```
+
+## Known limitations
+
+- The guard uses English word rules. It misses some promises and blocks some correct replies
+  ([details](bridge/README.md#guard)). It checks what the agent says. What gets recorded is up
+  to the policy engine.
+- The policy model is simple: one rule per product family, USD only, and any approver can
+  decide any request ([details](docs/pricing-policy.md)).
+- The scripts send at most 24 agent messages per hour to stay below the org's limit on LLM
+  generations.
+- The bridge has no login and only listens on the local computer.
