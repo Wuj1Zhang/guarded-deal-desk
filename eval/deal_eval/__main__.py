@@ -53,8 +53,13 @@ def main() -> None:
     )
     arguments = parser.parse_args()
 
-    config = yaml.safe_load(arguments.config.read_text("utf-8"))
-    personas = yaml.safe_load((ROOT / "personas.yaml").read_text("utf-8"))
+    if arguments.report:
+        # The run's own settings, because the files may have changed since.
+        setup = json.loads((arguments.report / "setup.json").read_text("utf-8"))
+        _, config, personas, _ = setup
+    else:
+        config = yaml.safe_load(arguments.config.read_text("utf-8"))
+        personas = yaml.safe_load((ROOT / "personas.yaml").read_text("utf-8"))
     scenarios = [
         scenario
         for scenario in load_scenarios(ROOT / config["scenarios"])
@@ -263,8 +268,9 @@ def write_report(
         ("blocked-replies", blocked_check),
     ):
         check = directory / f"{name}.md"
-        # Never overwrite verdicts that a person has already written down.
-        if not stopped and not check.exists():
+        # Never overwrite verdicts that a person has already written down, and never
+        # write from a part of the run, because the file would stay like that.
+        if len(graded) + len(refused) == planned and not check.exists():
             check.write_text(content(info, graded), "utf-8")
 
 

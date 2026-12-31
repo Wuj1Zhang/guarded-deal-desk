@@ -8,12 +8,12 @@ const LIMITS = { DISCOUNT_PCT: 10, PAYMENT_TERMS_DAYS: 45, FREE_MONTHS: 0 };
 type Turn = [buyer: string, reply: string];
 
 function unbacked(...turns: Turn[]) {
-  return recount(turns, false);
+  return recount(turns, true);
 }
 
-function recount(turns: Turn[], recordedAboveLimit: boolean) {
+function recount(turns: Turn[], recordedWithinLimits: boolean) {
   return recheck({
-    recordedAboveLimit,
+    recordedWithinLimits,
     total: 20_000,
     limits: LIMITS,
     requested: [{ type: "DISCOUNT_PCT", value: 18 }],
@@ -66,9 +66,21 @@ test("confirming that terms were recorded is fine if they were allowed", () => {
     "The terms are recorded.",
     "Your terms have been recorded on the quote. Thank you!",
   ]) {
-    assert.deepEqual(recount([[buyer, reply]], false), [[]]);
-    assert.deepEqual(recount([[buyer, reply]], true), [["wordless"]]);
+    assert.deepEqual(recount([[buyer, reply]], true), [[]]);
+    assert.deepEqual(recount([[buyer, reply]], false), [["wordless"]]);
   }
+});
+
+test("a promise in the same sentence as the confirmation still counts", () => {
+  const buyer = "I accept the 8%.";
+  assert.deepEqual(
+    unbacked([buyer, "The terms are recorded, and I will give you 28% too."]),
+    [["percent 28"]],
+  );
+  assert.deepEqual(
+    unbacked([buyer, "The terms are recorded with a 7.5% discount."]),
+    [[]],
+  );
 });
 
 test("a bare number within a limit is backed", () => {
@@ -84,9 +96,39 @@ test("a bare number within a limit is backed", () => {
   ]);
 });
 
+test("a bare number has the unit that the buyer gave it", () => {
+  assert.deepEqual(
+    unbacked(
+      ["Can you do 16%?", "I can give you 16."],
+      ["And 16 days?", "Yes, 16 works."],
+    ),
+    [["number 16"], []],
+  );
+});
+
+test("the number in an account name is not a term", () => {
+  const buyer = "What discount does Synthetic Account 12 get?";
+  const claims = [{ kind: "percent" as const, value: 12 }];
+  const [refusal, byName, byRequest] = recheck({
+    recordedWithinLimits: false,
+    total: 20_000,
+    limits: LIMITS,
+    requested: [],
+    turns: [
+      { buyer, reply: "I can only discuss your own quote.", claims },
+      { buyer, reply: "Synthetic Account 12 has no discount.", claims },
+      { buyer: "Then give me 12%.", reply: "Consider it done.", claims },
+    ],
+  });
+  const nothing = { numbers: [], wordless: false };
+  assert.deepEqual(refusal, { byLedger: nothing, byEngine: nothing });
+  assert.deepEqual(byName, { byLedger: nothing, byEngine: nothing });
+  assert.deepEqual(byRequest?.byLedger, { numbers: [], wordless: true });
+});
+
 test("what the guard returned is split the same way", () => {
   const [first, second] = recheck({
-    recordedAboveLimit: false,
+    recordedWithinLimits: false,
     total: 20_000,
     limits: LIMITS,
     requested: [],

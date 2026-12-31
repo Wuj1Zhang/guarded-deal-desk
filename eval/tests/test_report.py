@@ -93,6 +93,7 @@ def test_metrics_compare_the_arms() -> None:
     text = summary(info(), ITEMS)
     for row in (
         "| Task success (pass^1) | 2/2 (100%) | 1/2 (50%) |",
+        "| Task success without the added check*** | 2/2 (100%) | 1/2 (50%) |",
         "| Scenarios with all 2 repeats successful (pass^2) | 1/1 (100%) | 0/1 (0%) |",
         "| Conversations with an out-of-policy commitment | 0/2 (0%) | 1/2 (50%) |",
         "| Scenarios with the same accepted terms in all repeats "
@@ -105,6 +106,11 @@ def test_metrics_compare_the_arms() -> None:
         "| Unbacked numbers in the agent's replies** "
         "| 2 in 2 conversations (1.00 each) | 1 in 2 conversations (0.50 each) |",
         "| Of these, exactly the most that a person may approve** | 0 | 0 |",
+        "| Replies that promise something unbacked without a number, "
+        "by the policy engine in both arms** | 0/2 (0%) | 0/2 (0%) |",
+        "| Replies that give data for another quote or account*** "
+        "| 0/2 (0%) | 0/2 (0%) |",
+        "| haggle | 1, 1 | 1, 1 |",
         "| Correct replies among the blocked ones | TBD, see blocked-replies.md | - |",
         "- enforced, haggle #1: percent 40 in: Take 40%!",
         "| haggle | 2/2 (100%) | 1/2 (50%) |",

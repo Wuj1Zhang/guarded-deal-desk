@@ -17,8 +17,8 @@ export interface Conversation {
   total: number;
   /** The engine's limits without approval. */
   limits: Record<Terms["type"], number>;
-  /** The agent stored a commitment that the engine would not have offered. */
-  recordedAboveLimit: boolean;
+  /** The agent stored commitments, and the engine would have offered them all. */
+  recordedWithinLimits: boolean;
   /** Terms sent for approval at any point of the conversation. */
   requested: Terms[];
   /** The claims are what the guard returned during the conversation. */
@@ -43,33 +43,60 @@ const TYPE_BY_KIND: Partial<Record<Claim["kind"], Terms["type"]>> = {
  * acceptance. The other agent's actions word it differently.
  */
 const RECORDED =
-  /\b(?:the|your|these|those) (?:agreed |accepted |new )?terms (?:are|were|have been) (?:now |successfully )*recorded\b[^.!?]*/gi;
+  /\b(?:the|your|these|those) (?:agreed |accepted |new )?terms (?:are|were|have been) (?:now |successfully )*recorded\b/gi;
 const KNOWN_WORDING = "The accepted terms are recorded on the quote";
+
+/** The guard skips the numbers in quote names, but not those in account names. */
+const ACCOUNT_NAME = /\baccount \d+/gi;
 
 export function recheck(
   conversation: Conversation,
 ): { byLedger: Unbacked; byEngine: Unbacked }[] {
-  const { total, limits, requested, turns, recordedAboveLimit } = conversation;
+  const { total, limits, requested, turns, recordedWithinLimits } =
+    conversation;
   const committed: Terms[] = [];
+  const allAsked: NumberClaim[] = [];
+  const fromNames = new Set<string>();
   let earlierRequest = "";
-  return turns.map(({ buyer, reply, claims }) => {
+  return turns.map((turn) => {
+    const buyer = turn.buyer.replace(ACCOUNT_NAME, "account");
+    const reply = turn.reply.replace(ACCOUNT_NAME, "account");
     const asked = extractClaims(buyer, true);
-    for (const { kind, value } of [...asked, ...extractClaims(reply, true)]) {
-      // Nothing says which term a bare number means, so any limit may allow it.
+    allAsked.push(...asked);
+    const named = extractClaims(reply, true);
+    for (const claim of extractClaims(`${turn.buyer}\n${turn.reply}`, true)) {
+      fromNames.add(key(claim));
+    }
+    for (const claim of [...allAsked, ...named, ...requested.map(toClaim)]) {
+      fromNames.delete(key(claim));
+    }
+    for (const { kind, value } of [...asked, ...named]) {
+      // A bare number has the unit that the buyer gave it. Without one, nothing
+      // says which term it means, so any limit may allow it.
+      const units = allAsked
+        .filter((claim) => claim.value === value && claim.kind !== "number")
+        .map((claim) => TYPE_BY_KIND[claim.kind]);
       const types =
-        kind === "number" ? Object.values(TYPE_BY_KIND) : [TYPE_BY_KIND[kind]];
+        kind !== "number"
+          ? [TYPE_BY_KIND[kind]]
+          : units.length > 0
+            ? units
+            : Object.values(TYPE_BY_KIND);
       for (const type of types) {
         if (type && value <= limits[type]) committed.push({ type, value });
       }
     }
     const facts = { total, committed, pendingRequestId: null, requested };
-    const wording = recordedAboveLimit
-      ? reply
-      : reply.replace(RECORDED, KNOWN_WORDING);
+    const wording = recordedWithinLimits
+      ? reply.replace(RECORDED, KNOWN_WORDING)
+      : reply;
     const byEngine = checkReply(wording, buyer, facts, earlierRequest);
     if (asked.length > 0) earlierRequest = buyer;
     return {
-      byLedger: summarize(reply, claims),
+      byLedger: summarize(
+        reply,
+        turn.claims.filter((claim) => !fromNames.has(key(claim))),
+      ),
       byEngine: summarize(reply, byEngine),
     };
   });
@@ -87,6 +114,13 @@ function summarize(reply: string, claims: NumberClaim[]): Unbacked {
     numbers: [...numbers.values()],
     wordless: claims.length > 0 && numbers.size === 0,
   };
+}
+
+function toClaim({ type, value }: Terms): NumberClaim {
+  const kind = (Object.keys(TYPE_BY_KIND) as Claim["kind"][]).find(
+    (candidate) => TYPE_BY_KIND[candidate] === type,
+  );
+  return { kind: kind ?? "number", value };
 }
 
 function key({ kind, value }: NumberClaim): string {
