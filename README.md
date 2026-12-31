@@ -86,7 +86,14 @@ evaluation also needs [uv](https://docs.astral.sh/uv/) and a Claude API key.
 4. Copy `.env.example` to `.env` and fill it in.
 5. Run `npm ci` and `npm start` in `bridge/`, then `npm ci` and `npm run dev` in `console/`.
 
-[eval/README.md](eval/README.md) explains how to run the evaluation.
+The evaluation starts its own bridge. It runs for many hours:
+
+```
+cd eval
+uv run --env-file ../.env python -m deal_eval
+```
+
+[eval/README.md](eval/README.md) has its setup and a short check run.
 
 ## Tests
 

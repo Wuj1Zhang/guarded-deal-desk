@@ -48,6 +48,24 @@ def reset() -> None:
         raise CrmError(f"Reset failed: {result}")
 
 
+def active_agent(agent_id: str) -> dict[str, Any]:
+    versions = _query(
+        "SELECT Id, VersionNumber, BotDefinition.DeveloperName, "
+        "BotDefinition.MasterLabel FROM BotVersion "
+        f"WHERE BotDefinitionId = '{agent_id}' AND Status = 'Active'"
+    )
+    if len(versions) != 1:
+        raise CrmError(f"{agent_id} has {len(versions)} active agent versions")
+    [version] = versions
+    return {
+        "id": agent_id,
+        "name": version["BotDefinition"]["DeveloperName"],
+        "label": version["BotDefinition"]["MasterLabel"],
+        "version": version["VersionNumber"],
+        "version_id": version["Id"],
+    }
+
+
 def account_and_quote_ids(quote_name: str) -> tuple[str, str]:
     [quote] = _query(
         f"SELECT Id, Opportunity.AccountId FROM Quote WHERE Name = '{quote_name}'"

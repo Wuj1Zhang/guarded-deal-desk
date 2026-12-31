@@ -6,6 +6,7 @@ Usage, from eval/: uv run --env-file ../.env python -m deal_eval
 import argparse
 import contextlib
 import json
+import os
 import subprocess
 import time
 from datetime import datetime
@@ -34,6 +35,11 @@ from deal_eval.suite import Slot, SuiteStoppedError, load_records, plan, run_sui
 ROOT = Path(__file__).parent.parent
 POLL_SECONDS = 30
 LIMITS_FILE = "engine-limits.json"
+# The bridge reads the same variables.
+AGENT_ID_VARIABLES = {
+    "enforced": "SALESFORCE_AGENT_ID",
+    "instructions": "SALESFORCE_BASELINE_AGENT_ID",
+}
 # Whatever can change a result.
 TESTED_CODE = [
     "bridge/src",
@@ -121,17 +127,39 @@ def open_run(
 ) -> Path:
     """Creates the run directory, or checks that a resumed run has the same setup."""
     setup = json.dumps(
-        [code_version(), config, personas, [repr(s) for s in scenarios]], indent=2
+        [
+            code_version(),
+            config,
+            personas,
+            [repr(s) for s in scenarios],
+            agents_under_test(config["arms"]),
+        ],
+        indent=2,
     )
     if resume:
         if (resume / "setup.json").read_text("utf-8") != setup:
-            raise SystemExit("The settings or the code have changed since the start.")
+            raise SystemExit("The settings, the code, or an agent have changed.")
         return resume
     prefix = "" if config["official"] else "debug-"
     directory = ROOT / "reports" / f"{prefix}{datetime.now():%Y-%m-%d-%H%M}"
     directory.mkdir(parents=True)
     (directory / "setup.json").write_text(setup, "utf-8")
     return directory
+
+
+def agents_under_test(arms: dict[str, Any]) -> dict[str, Any]:
+    """The org's own name and active version for the agent of each arm."""
+    agents = {}
+    for arm, settings in arms.items():
+        variable = AGENT_ID_VARIABLES[settings["agent"]]
+        agent_id = os.environ.get(variable)
+        if not agent_id:
+            raise SystemExit(f"{variable} is not set")
+        try:
+            agents[arm] = crm.active_agent(agent_id)
+        except crm.CrmError as error:
+            raise SystemExit(f"{variable}: {error}") from error
+    return agents
 
 
 def save_engine_limits(directory: Path, scenarios: list[Scenario]) -> None:

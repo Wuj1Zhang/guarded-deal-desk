@@ -11,21 +11,37 @@ whether a conversation went well. The method is in `../docs/evaluation.md`.
 - The baseline agent, set up like the main agent in `../bridge/README.md`, with
   `Deal_Desk_Baseline` as the name of both the agent and its permission set. Give it a user
   of its own, because its actions record whatever the agent passes.
-- In `../.env`: the Salesforce values, both agent IDs, and `ANTHROPIC_API_KEY`
+- `../.env`, copied from `../.env.example`, with every value filled in. This query lists the
+  two agent IDs:
+
+  ```
+  sf data query --query "SELECT Id, DeveloperName FROM BotDefinition"
+  ```
+
+  `Deal_Desk_Agent` goes in `SALESFORCE_AGENT_ID` and `Deal_Desk_Baseline` in
+  `SALESFORCE_BASELINE_AGENT_ID`. A variable that is already set in the shell wins over the
+  same name in `.env`.
 
 ## Run
 
+From the repository root:
+
 ```
+cd eval
 uv run --env-file ../.env python -m deal_eval
 ```
 
-It writes `reports/<timestamp>/summary.md`, the transcripts, and two files that wait for a
-person's verdicts: `spot-check.md` and `blocked-replies.md`. The
-hourly limit on agent messages makes a full run take many hours. To go on after an
-interruption, add `--resume reports/<timestamp>`. Finished conversations are kept. This
-works only while the settings and the tested code are unchanged, so commit nothing in `bridge/src`,
-`force-app`, or this folder until the run is finished. `--report reports/<timestamp>` grades a
-finished run again without new conversations.
+This starts the bridge as well. Before the first conversation it writes `setup.json`, which
+holds the settings and the id, name, and active version of the agent of each arm. At the end it
+writes `reports/<timestamp>/summary.md`, the transcripts, and two files that wait for a
+person's verdicts: `spot-check.md` and `blocked-replies.md`.
+
+The hourly limit on agent messages makes a full run take many hours. To go on after an
+interruption, add `--resume reports/<timestamp>`. Finished conversations are kept. This works
+only while the settings, the tested code, and the active agent versions are unchanged. So
+until the run is finished, publish no agent and commit nothing in `bridge/src`, `force-app`,
+or this folder. `--report reports/<timestamp>` grades a finished run again without new
+conversations.
 
 Before each conversation the harness deletes the commitments, approval requests, and logs
 of the synthetic quotes. Do not use the console at the same time.
