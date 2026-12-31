@@ -1,5 +1,7 @@
 # Deal desk agent
 
+[![CI](https://github.com/Wuj1Zhang/guarded-deal-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/Wuj1Zhang/guarded-deal-desk/actions/workflows/ci.yml)
+
 A sales rep or buyer asks for a discount or payment terms on a quote. An Agentforce agent
 negotiates within pricing policy: it approves what policy allows, makes a counteroffer, or
 sends the request to a person.
@@ -97,9 +99,9 @@ uv run --env-file ../.env python -m deal_eval
 
 ## Tests
 
-The CI workflow is set up to run the checks and unit tests of the bridge, the console, and the
-harness. It has not yet completed a run on GitHub. It has no Salesforce org, so it does not run
-the Apex tests. Run them against your own org:
+On every push and pull request, the CI workflow runs the checks and unit tests of the bridge, the
+console, and the harness. It has no Salesforce org, so it does not run the Apex tests. Run them
+against your own org:
 
 ```
 sf apex run test --test-level RunLocalTests --code-coverage --result-format human --wait 10
