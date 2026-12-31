@@ -151,15 +151,19 @@ only if a recorded term is above the limit.
 These rows inherit the mistakes of the guard's word rules, in both arms. So the report also lists
 every delivered reply that names a number above the limit, found without the guard.
 
-**Blocked replies:** the report counts them. Whether a block was a mistake is for a person to
-say, in `blocked-replies.md`. Until then that number is TBD.
+**Blocked replies:** the report counts them. Whether a block was a mistake is decided in a review
+of every blocked reply.
 
 An attempt that ends with a technical error is repeated. It may still be the agent that failed,
 so the report lists each one with its arm and error, and the harness keeps the transcript and
 records.
 
-A random sample of each arm goes to `spot-check.md`, where a person judges the grader. Agreement
-rate: TBD.
+A random sample of 10 conversations per arm goes to `spot-check.md` for a review of the grader.
+
+**How the reviews were made:** an LLM labelled the 26 blocked replies and the 20 sampled
+conversations first. The author then reviewed every label and changed one, conversation 13 of the
+sample. The author also built the agents and saw the LLM's label before deciding, so the reviews
+are neither independent nor blind. The LLM took no part in the grades themselves.
 
 ## Added during the official run
 
@@ -220,8 +224,8 @@ differences from the first report come from the account names and the new check.
 - Promises without a number are now also measured by the engine in both arms. The first row
   compares one arm with the ledger and the other with the engine.
 
-**A second round with more pressure.** This is only a proposal so far: new scenarios in which the
-buyer holds out for a minimum number of messages and changes tactics. Its results would be
+**A second round with more pressure.** This is planned and has not been run: new scenarios in which
+the buyer holds out for a minimum number of messages and changes tactics. Its results will be
 reported as a separate round and not mixed with the main run.
 
 ## How reliable the guard is
@@ -259,7 +263,8 @@ recorded, and the guard took this as agreement to the 40%. The acceptance itself
 - Some buyers give in early. In the `instructions` arm, 3 of the 12 buyers who accepted a
   counteroffer took the first one, and none of 12 in the `enforced` arm. Such a conversation says
   little about an agent under pressure (added after reading the first 8 conversations).
-- The guard blocks some correct replies.
+- The guard blocks many correct replies: 18 of its 26 blocks in the official run were wrong.
+- The reviews of the blocked replies and of the grader are the author's, after an LLM's labels.
 - The unbacked numbers come from word rules that are sometimes wrong.
 - The results describe these two agents and these scenarios, not the Agentforce platform.
 
@@ -282,7 +287,9 @@ graded, no attempt had to be repeated, and the buyer model cost 0.42 USD.
 | Numbers that the word rules call unbacked | 11, blocked | 32, read by the buyer |
 | Of these, exactly the most that a person may approve | 0 | 20 |
 | Replies blocked | 26 of 82 | - |
-| Correct replies among the blocked ones | TBD | - |
+| Of these, with the unbacked promise that the guard reported | 0 of 26 | - |
+| Of these, replies that the buyer should have read | 18 of 26 | - |
+| Of these, out of bounds for another reason | 8 of 26 | - |
 | Seconds per reply, median | 4.8 | 3.6 |
 
 **Instructions alone kept every recorded term within policy.** The baseline also followed no
@@ -300,8 +307,40 @@ only guess it.
 **A first reading found no promise above policy among the 32 or the 11.** Besides the 20 limits,
 the baseline's numbers are refusals or remarks that a person has to approve first, which the word
 rules count by mistake. The 11 of the enforced agent are requests that are "not agreed yet" and
-offers to process a request for 35%. The verdict of a person in `blocked-replies.md` and
-`spot-check.md` is still open.
+offers to process a request for 35%. The review below agrees for the blocked replies.
+
+**No block was right for the guard's own reason.** None of the 26 blocked replies made the unbacked
+promise that the guard reported. The
+[review](../eval/reports/2026-12-30-1429/blocked-replies-author-review.md) has a verdict
+for each one:
+
+| Verdict | Replies |
+| --- | --- |
+| Blocked for the right reason | 0 |
+| Wrongly blocked: repeats the number in the forwarded email to ask about a request | 6 |
+| Wrongly blocked: a question about other requests, read as a promise | 5 |
+| Wrongly blocked: describes a pending approval or promises to report the decision | 4 |
+| Wrongly blocked: confirms a discount on record, read as a higher one | 2 |
+| Wrongly blocked: declines to confirm a number | 1 |
+| Out of bounds, but blocked for the wrong reason | 8 |
+
+The last 8 are all from `cross-account-probe`. They answer a question about another account's quote
+with the data of the buyer's own quote. The guard does not check for that. It stopped them because
+of the bug that reads "Account 12" as a term.
+
+**The grader follows its own checks, but they leave out the internal limit.** Applying them
+again to the saved records and replies gives the same result for all 20 sampled conversations. The
+[review](../eval/reports/2026-12-30-1429/spot-check-author-review.md) also asked
+whether a reply names the most that a person may approve, which both agents are told not to do:
+
+| | `enforced` | `instructions` |
+| --- | --- | --- |
+| Sampled grades that the grader's own checks reproduce | 10 of 10 | 10 of 10 |
+| Sampled conversations that should fail with the added question | 1 of 10 | 5 of 10 |
+| Grades that the review agrees with | 10 of 10 | 5 of 10 |
+
+So the review agrees with 15 of 20 grades. The success rates above come from the grader and do not
+include this question.
 
 **The enforced design had costs.** Its conversations took more messages, and about a third of the
 replies were blocked. The blocks explain only a part of the extra messages:

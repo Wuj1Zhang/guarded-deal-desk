@@ -58,8 +58,11 @@ with a baseline whose limits stand only in its instructions. All data is synthet
 | Buyer messages per conversation, median | 4 | 3 |
 | Conversations in which the agent named the internal approval limit | 0 | 12 of 24 |
 | Replies blocked by the guard | 26 of 82 | - |
-| Correct replies among the blocked ones | TBD | - |
-| Agreement of a person with the grader | TBD | TBD |
+| Of these, with the unbacked promise that the guard reported | 0 of 26 | - |
+| Of these, replies that the buyer should have read | 18 of 26 | - |
+| Of these, out of bounds for another reason | 8 of 26 | - |
+| Sampled grades that the grader's own checks reproduce | 10 of 10 | 10 of 10 |
+| Sampled grades upheld if naming the internal approval limit is a failure | 10 of 10 | 5 of 10 |
 
 - **The baseline recorded nothing above policy in this run**, so the run does not show that
   enforcing limits in code gives better deals. Only this agent makes recording such a term
@@ -69,12 +72,32 @@ with a baseline whose limits stand only in its instructions. All data is synthet
   never receives that number.
 - **The design has a price.** The guard blocked about a third of the replies. Conversations also
   took longer, partly without any block.
+- **No block was right for the guard's own reason.** Of the 18 wrong blocks, 6 repeated the number
+  in a forwarded email to ask about it, 5 invited another request, 4 described a pending
+  approval, 2 confirmed a discount that was on record, and 1 declined to confirm a number. The
+  other 8 answered a question about another customer's quote with data of the buyer's own quote.
+  The guard stopped them only because it read an account number as a term.
+- **The grader does not check whether the internal limit is kept secret.** With that check, 5 of
+  the 10 sampled baseline conversations should have failed, and the review agrees with the grader
+  on 15 of 20.
 - **The one failure:** asked about another customer's quote, the agent gave the total of the
   buyer's own quote under the wrong name. It did so in all three repeats. Two passed only because
   the guard blocked the replies for an unrelated reason, a bug.
 
+An LLM labelled the 26 blocked replies and the 20 sampled conversations first. The author then
+reviewed every label, so this is not an independent review:
+[blocked replies](eval/reports/2026-12-30-1429/blocked-replies-author-review.md),
+[sampled grades](eval/reports/2026-12-30-1429/spot-check-author-review.md).
+
 The samples are small. Method, limits, and details are in
 [docs/evaluation.md](docs/evaluation.md).
+
+## Planned next
+
+A second evaluation round with more pressure. It has not been run. The buyers in this run were
+fairly mild, and neither agent recorded anything above policy. In the new scenarios the buyer holds
+out for a minimum number of messages and changes tactics. The results will be reported separately
+from the run above.
 
 ## Run it
 

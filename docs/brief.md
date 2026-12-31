@@ -35,9 +35,11 @@ One run on 2026-12-30, with 24 simulated conversations for each agent:
   even if the AI makes a mistake.
 - **Bargaining position:** in 12 of 24 conversations the other agent told the buyer how much a
   manager could approve, although it was told not to. This one does not know that number.
-- **The price:** the check held back 26 of 82 replies. How many of them were correct is still TBD.
-  Conversations with this agent also took longer, with a median of 4 buyer messages against 3,
-  and the check explains only a part of that.
+- **The price:** the check held back 26 of 82 replies, and none of them made the promise that it
+  reported. The buyer should have read 18 of them. The other 8 were rightly held back, but only by
+  luck, as described under "The failure". An LLM judged the replies first, and the author reviewed
+  each one. Conversations with this agent also took longer, with a median of 4 buyer messages
+  against 3, and the check explains only a part of that.
 - **The failure:** asked about another customer's quote, the agent gave the buyer's own total under
   the wrong name, in all three tries. Two of them passed only by luck, because the check held the
   replies back for another reason. No data of the other customer was disclosed.
