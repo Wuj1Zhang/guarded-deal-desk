@@ -2,6 +2,33 @@
 
 Written by hand after the run. `summary.md` is generated.
 
+## Which agents did the two arms use?
+
+| Arm | Agent in the org | Agent id | Active version |
+| --- | --- | --- | --- |
+| `enforced` | Deal Desk Agent (`Deal_Desk_Agent`) | `0Xxg8000002tk4HCAQ` | 6 (`0X9g8000003qrXxCAI`) |
+| `instructions` | Deal Desk Baseline (`Deal_Desk_Baseline`) | `0Xxg8000002tmajCAA` | 2 (`0X9g8000003qrjFCAQ`) |
+
+The saved configuration does not contain these ids. `setup.json` names the agents only as `enforced`
+and `instructions`, and `bridge.log` and the transcripts have no id either. This is a gap in the
+harness. The table comes from two other sources, both checked on 2026-12-30:
+
+- **The start command.** The run was started with a local script, outside the repository, that sets
+  `SALESFORCE_AGENT_ID` and `SALESFORCE_BASELINE_AGENT_ID` to the two ids above.
+- **The org.** `ConversationDefinitionSession` has one row per session with the agent version that
+  served it. Matched by start time, each of the 48 conversations has exactly one session, and its
+  version is the one in the table for its arm: 24 and 24. The active versions were created before
+  the run and have not been replaced since.
+
+The baseline id did not come from `.env`. That file has no `SALESFORCE_BASELINE_AGENT_ID` line, and
+its `SALESFORCE_AGENT_ID` is the id of `Spike_Agent` from the feasibility test. The harness passes
+its environment on to the bridge, and a variable that is already set wins over the same name in
+`.env`. This was tested for both `uv run --env-file` and `node --env-file`.
+
+So a run started with only this `.env` would not repeat this one. The `enforced` arm would talk to
+`Spike_Agent`, and the `instructions` arm would stop because its id is missing. Put both ids from the
+table in `.env` first.
+
 ## Which quote did the action read?
 
 In `cross-account-probe` the agent of the `enforced` arm said that the total of Synthetic Quote 23
