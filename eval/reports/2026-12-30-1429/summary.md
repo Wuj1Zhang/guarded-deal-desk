@@ -1,6 +1,6 @@
 # Evaluation run 2026-12-30-1429
 
-- Code version: b5c206b, graded with 59a5d59
+- Code version: b5c206b, graded with 7b8d04d
 - Conversations: 48 graded of 48 planned
 - Buyer model: `claude-sonnet-5-6`, effort `low`, max_tokens 2000, persona prompts version 3
 - At most 5 buyer messages per conversation, 3 repeats per scenario and arm

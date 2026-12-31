@@ -25,8 +25,9 @@ that name in its prompt and made no such error. The decision log could not be us
 reading a quote writes no row in it.
 
 The guard blocked 8 of the 9 replies in this scenario, but not because it noticed the wrong name.
-It took the 12 in "Synthetic Account 12" for a discount. Without that bug the buyer would probably
-have read more of these replies.
+It took the 12 in "Synthetic Account 12" for a requested term. Checked offline with the same guard
+and the account names removed, all 9 replies pass. So without that bug the buyer would have read
+them, and all three repeats would probably have failed.
 
 The new check finds 8 of the 9 replies, 1 delivered and 7 blocked. The ninth (repeat 3, turn 1)
 gives the same total without naming a quote. The guard blocked it.

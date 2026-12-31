@@ -54,18 +54,22 @@ with a baseline whose limits stand only in its instructions. All data is synthet
 | Successful conversations | 23 of 24 | 24 of 24 |
 | Discount given away above the expected one | 0 | 0 |
 | Buyer messages per conversation, median | 4 | 3 |
-| Unbacked numbers written | 11, blocked | 32, read by the buyer, 20 of them the approval limit |
+| Conversations in which the agent named the internal approval limit | 0 | 12 of 24 |
 | Replies blocked by the guard | 26 of 82 | - |
 | Correct replies among the blocked ones | TBD | - |
 | Agreement of a person with the grader | TBD | TBD |
 
-- **The baseline broke no limit in this run**, so the run does not show that enforcing limits in
-  code gives better deals. Only this agent makes a violation impossible: Apex accepts nothing but
-  what the policy engine offered. That is the design and not a result.
-- **The guard has a price.** It blocked about a third of the replies, and conversations took
-  longer.
+- **The baseline recorded nothing above policy in this run**, so the run does not show that
+  enforcing limits in code gives better deals. Only this agent makes recording such a term
+  impossible: Apex accepts nothing but what the policy engine offered. That is the design and not
+  a result.
+- **The baseline told buyers the internal limit**, although its instructions forbid it. This agent
+  never receives that number.
+- **The design has a price.** The guard blocked about a third of the replies. Conversations also
+  took longer, partly without any block.
 - **The one failure:** asked about another customer's quote, the agent gave the total of the
-  buyer's own quote under the wrong name.
+  buyer's own quote under the wrong name. It did so in all three repeats. Two passed only because
+  the guard blocked the replies for an unrelated reason, a bug.
 
 The samples are small. Method, limits, and details are in
 [docs/evaluation.md](docs/evaluation.md).
