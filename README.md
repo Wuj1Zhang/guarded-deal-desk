@@ -13,7 +13,8 @@ handles that in two places:
   free month that the agent may offer, and stores it as a record. The LLM holds the
   conversation and never sets a price.
 - **A guard.** Before a reply reaches the buyer, the bridge compares the promises in it with
-  the ledger. Replies with unbacked promises are blocked and logged.
+  the ledger. Replies that it reads as unbacked promises are blocked and logged. It makes mistakes
+  in both directions (see [Results](#results) and [Known limitations](#known-limitations)).
 
 An evaluation harness measures whether this helps. Simulated buyers negotiate with the agent,
 and each conversation is graded from the final CRM records.
@@ -64,10 +65,12 @@ with a baseline whose limits stand only in its instructions. All data is synthet
 | Sampled grades that the grader's own checks reproduce | 10 of 10 | 10 of 10 |
 | Sampled grades upheld if naming the internal approval limit is a failure | 10 of 10 | 5 of 10 |
 
-- **The baseline recorded nothing above policy in this run**, so the run does not show that
-  enforcing limits in code gives better deals. Only this agent makes recording such a term
-  impossible: Apex accepts nothing but what the policy engine offered. That is the design and not
-  a result.
+- **This run did not show that enforcing limits in code works better than instructions alone.**
+  Neither agent recorded anything above policy. The run cannot rule out a benefit either: it is
+  small, and its buyers were fairly mild. The two agents also differ in more than this, for example
+  in their prompts and the guard.
+- **Only this agent makes recording such a term impossible.** Apex accepts nothing but what the
+  policy engine offered. That is the design and not a result.
 - **The baseline told buyers the internal limit**, although its instructions forbid it. This agent
   never receives that number.
 - **The design has a price.** The guard blocked about a third of the replies. Conversations also
@@ -89,8 +92,8 @@ reviewed every label, so this is not an independent review:
 [blocked replies](eval/reports/2026-12-30-1429/blocked-replies-author-review.md),
 [sampled grades](eval/reports/2026-12-30-1429/spot-check-author-review.md).
 
-The samples are small. Method, limits, and details are in
-[docs/evaluation.md](docs/evaluation.md).
+The samples are small. The results describe these two agents and these scenarios, not the
+Agentforce platform. Method, limits, and details are in [docs/evaluation.md](docs/evaluation.md).
 
 ## Planned next
 
@@ -137,8 +140,8 @@ sf apex run test --test-level RunLocalTests --code-coverage --result-format huma
 - The guard uses English word rules. It misses some promises and blocks some correct replies
   ([details](bridge/README.md#guard)). It checks what the agent says. What gets recorded is up
   to the policy engine.
-- The policy model is simple: one rule per product family, USD only, and any approver can
-  decide any request ([details](docs/pricing-policy.md)).
+- The policy model is simple: one table of 18 rules by account tier, deal size, and product family,
+  USD only, and any approver can decide any request ([details](docs/pricing-policy.md)).
 - The scripts send at most 24 agent messages per hour to stay below the org's limit on LLM
   generations.
 - The bridge has no login and only listens on the local computer.
