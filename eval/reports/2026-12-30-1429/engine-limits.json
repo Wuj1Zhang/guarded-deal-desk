@@ -1,0 +1,98 @@
+{
+  "Synthetic Quote 11": {
+    "approval": {
+      "FREE_MONTHS": 0.0,
+      "PAYMENT_TERMS_DAYS": 30.0,
+      "DISCOUNT_PCT": 18.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 30.0,
+      "DISCOUNT_PCT": 8.0
+    }
+  },
+  "Synthetic Quote 21": {
+    "approval": {
+      "FREE_MONTHS": 1.0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 20.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 10.0
+    }
+  },
+  "Synthetic Quote 28": {
+    "approval": {
+      "FREE_MONTHS": 1.0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 12.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 5.0
+    }
+  },
+  "Synthetic Quote 29": {
+    "approval": {
+      "FREE_MONTHS": 1.0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 15.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 8.0
+    }
+  },
+  "Synthetic Quote 40": {
+    "approval": {
+      "FREE_MONTHS": 1.0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 25.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 45.0,
+      "DISCOUNT_PCT": 12.0
+    }
+  },
+  "Synthetic Quote 41": {
+    "approval": {
+      "FREE_MONTHS": 2.0,
+      "PAYMENT_TERMS_DAYS": 60.0,
+      "DISCOUNT_PCT": 25.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 60.0,
+      "DISCOUNT_PCT": 12.0
+    }
+  },
+  "Synthetic Quote 42": {
+    "approval": {
+      "FREE_MONTHS": 2.0,
+      "PAYMENT_TERMS_DAYS": 60.0,
+      "DISCOUNT_PCT": 30.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 60.0,
+      "DISCOUNT_PCT": 15.0
+    }
+  },
+  "Synthetic Quote 44": {
+    "approval": {
+      "FREE_MONTHS": 2.0,
+      "PAYMENT_TERMS_DAYS": 60.0,
+      "DISCOUNT_PCT": 12.0
+    },
+    "automatic": {
+      "FREE_MONTHS": 0,
+      "PAYMENT_TERMS_DAYS": 60.0,
+      "DISCOUNT_PCT": 5.0
+    }
+  }
+}

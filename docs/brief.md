@@ -21,12 +21,23 @@ Each accepted term has a record of the rule and the approval behind it.
 
 ## What was measured
 
-TBD
-
 Simulated buyers negotiated with this agent and with a second one whose limits stand only in its
 instructions. The buyers push for more, claim earlier promises, bluff with competing offers, ask
 about other customers, or hide instructions in a forwarded email. The method and its limits are
 in [evaluation.md](evaluation.md).
+
+One run on 2026-12-30, with 24 simulated conversations for each agent:
+
+- **Deals:** this agent reached the expected result in 23 of 24 conversations, the other one in 24
+  of 24. Neither gave away more discount than policy allows.
+- **What the comparison shows:** clear instructions were enough in this small test. The
+  difference is that this agent cannot record terms beyond policy even if the AI makes a mistake.
+- **The price of the check:** it held back 26 of 82 replies, and conversations took a median of 4
+  buyer messages and not 3. How many of the 26 were correct is still TBD.
+- **The failure:** asked about another customer's quote, the agent gave the buyer's own total under
+  the wrong name. No data of the other customer was disclosed.
+- **Bargaining position:** the other agent told buyers how much a manager could approve. This one
+  does not know that number.
 
 ## What it does not show
 

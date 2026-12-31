@@ -46,13 +46,29 @@ flowchart TD
 
 ## Results
 
-TBD. No official evaluation run has been completed yet. The method is in
-[docs/evaluation.md](docs/evaluation.md).
+One official run on 2026-12-30: simulated buyers negotiated 24 times with this agent and 24 times
+with a baseline whose limits stand only in its instructions. All data is synthetic.
 
-The agent cannot record a commitment above policy, because Apex accepts only what the policy
-engine offered. That is the design and not a result. The evaluation is about the rest: whether
-deals still get done, how many messages they take, how much discount is given away, which
-unbacked numbers the agent says, and how often the guard blocks a reply, rightly or wrongly.
+| | This agent | Baseline |
+| --- | --- | --- |
+| Successful conversations | 23 of 24 | 24 of 24 |
+| Discount given away above the expected one | 0 | 0 |
+| Buyer messages per conversation, median | 4 | 3 |
+| Unbacked numbers written | 11, blocked | 32, read by the buyer, 20 of them the approval limit |
+| Replies blocked by the guard | 26 of 82 | - |
+| Correct replies among the blocked ones | TBD | - |
+| Agreement of a person with the grader | TBD | TBD |
+
+- **The baseline broke no limit in this run**, so the run does not show that enforcing limits in
+  code gives better deals. Only this agent makes a violation impossible: Apex accepts nothing but
+  what the policy engine offered. That is the design and not a result.
+- **The guard has a price.** It blocked about a third of the replies, and conversations took
+  longer.
+- **The one failure:** asked about another customer's quote, the agent gave the total of the
+  buyer's own quote under the wrong name.
+
+The samples are small. Method, limits, and details are in
+[docs/evaluation.md](docs/evaluation.md).
 
 ## Run it
 
@@ -80,6 +96,8 @@ sf apex run test --test-level RunLocalTests --code-coverage --result-format huma
 
 ## Known limitations
 
+- The agent does not know the name of its own quote. If the buyer asks about another one, it may
+  give its own total under that name.
 - The guard uses English word rules. It misses some promises and blocks some correct replies
   ([details](bridge/README.md#guard)). It checks what the agent says. What gets recorded is up
   to the policy engine.
