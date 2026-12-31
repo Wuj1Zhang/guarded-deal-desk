@@ -26,7 +26,7 @@ This is a personal project on a Salesforce Developer Edition org. All data is sy
 flowchart TD
   console[Console, React] -->|HTTP, live events| bridge
   eval[Evaluation harness, Python] -->|HTTP| bridge
-  bridge[Bridge with guard, Node] -->|Agent API| agent
+  bridge[Bridge with guard, Node, TypeScript] -->|Agent API| agent
   bridge -->|Apex REST, GraphQL| ledger
   events -->|Pub/Sub API| bridge
   subgraph Salesforce
