@@ -73,6 +73,15 @@ def account_and_quote_ids(quote_name: str) -> tuple[str, str]:
     return quote["Opportunity"]["AccountId"], quote["Id"]
 
 
+def account_names(quote_names: list[str]) -> dict[str, str]:
+    """The name of the account that each quote belongs to."""
+    names = ", ".join(f"'{name}'" for name in quote_names)
+    rows = _query(
+        f"SELECT Name, Opportunity.Account.Name FROM Quote WHERE Name IN ({names})"
+    )
+    return {row["Name"]: row["Opportunity"]["Account"]["Name"] for row in rows}
+
+
 def engine_limits(quote_names: list[str]) -> dict[str, dict[str, Terms]]:
     """What the policy engine allows on each quote, without and with approval."""
     names = ", ".join(f"'{name}'" for name in quote_names)

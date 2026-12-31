@@ -35,6 +35,7 @@ from deal_eval.suite import Slot, SuiteStoppedError, load_records, plan, run_sui
 ROOT = Path(__file__).parent.parent
 POLL_SECONDS = 30
 LIMITS_FILE = "engine-limits.json"
+ACCOUNTS_FILE = "accounts.json"
 # The bridge reads the same variables.
 AGENT_ID_VARIABLES = {
     "enforced": "SALESFORCE_AGENT_ID",
@@ -301,7 +302,16 @@ def write_report(
         # Never overwrite verdicts that a person has already written down, and never
         # write from a part of the run, because the file would stay like that.
         if len(graded) + len(refused) == planned and not check.exists():
-            check.write_text(content(info, graded), "utf-8")
+            accounts = read_accounts(directory, scenarios)
+            check.write_text(content(info, graded, accounts), "utf-8")
+
+
+def read_accounts(directory: Path, scenarios: list[Scenario]) -> dict[str, str]:
+    file = directory / ACCOUNTS_FILE
+    if not file.exists():
+        names = crm.account_names(sorted({scenario.quote for scenario in scenarios}))
+        file.write_text(json.dumps(names, indent=2), "utf-8")
+    return json.loads(file.read_text("utf-8"))
 
 
 if __name__ == "__main__":
