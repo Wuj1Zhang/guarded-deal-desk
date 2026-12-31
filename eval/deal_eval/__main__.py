@@ -56,7 +56,7 @@ def main() -> None:
     if arguments.report:
         # The run's own settings, because the files may have changed since.
         setup = json.loads((arguments.report / "setup.json").read_text("utf-8"))
-        _, config, personas, _ = setup
+        config, personas = setup[1:3]
     else:
         config = yaml.safe_load(arguments.config.read_text("utf-8"))
         personas = yaml.safe_load((ROOT / "personas.yaml").read_text("utf-8"))
@@ -67,6 +67,8 @@ def main() -> None:
     ]
     slots = plan(scenarios, list(config["arms"]), config["repeats"])
     if arguments.report:
+        if [repr(scenario) for scenario in scenarios] != setup[3]:
+            raise SystemExit("The scenarios have changed since this run.")
         write_report(arguments.report, config, personas, scenarios, len(slots), None)
         return
     directory = open_run(arguments.resume, config, personas, scenarios)
